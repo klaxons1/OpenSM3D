@@ -11,6 +11,17 @@ public final class PlayerHUD {
     public static Graphics graphics = MasterCanvas.graphics;
     public static final int SCREEN_WIDTH = MainMenuScreen.scrWidth;
     public static final int SCREEN_HEIGHT = MainMenuScreen.scrHeight;
+
+    //Переиспользуемый буфер под ResourceManager.getRectangleParamsInto,
+    //чтобы не выделять int[4] на каждый вызов в цикле отрисовки.
+    //Использовать только внутри одного метода отрисовки (однопоточный рендер)
+    private static final int[] rectScratch = new int[4];
+
+    //Цвета полосок HUD (раньше выбирались switch'ем внутри цикла)
+    private static final int HEALTH_BAR_DARK = 9251614;   //Тёмно-красный
+    private static final int HEALTH_BAR_LIGHT = 15704963; //Светло-красный
+    private static final int ANTIRAD_BAR_DARK = 1594115;  //Тёмно-зелёный
+    private static final int ANTIRAD_BAR_LIGHT = 2670136; //Светло-зелёный
     public static Image[] weaponHUDImages = new Image[4];
     public static Image[] crosshairImages = new Image[3];
     private static Image lockImage;
@@ -47,6 +58,9 @@ public final class PlayerHUD {
     /**<pre>[номер фразы][номер линии][0] - начало строки
     *[номер фразы][номер линии][1] - конец строки</pre>*/
     private static Vector[] dialogLinesBreaks;
+    /**Цвет, для которого была посчитана разбивка на строки в dialogLinesBreaks.
+     * -1 = не посчитана. Позволяет не перебивать текст на строки каждый кадр*/
+    private static byte[] dialogLinesBreaksColor;
     public static int offScreenAnswers;
     public static int yNPCReplicOffsetRelativeToWindow;
     public static int yNPCReplicOffset;
@@ -82,58 +96,49 @@ public final class PlayerHUD {
     public static boolean showMoneyTaken;
     private static byte moneyTakenCount;
     
+    /**Достаёт координаты точки локации на карте ПДА одним вызовом
+     * вместо двух (раньше getRectangleParams вызывался дважды на точку
+     * и каждый вызов создавал по два временных int[4])*/
+    private static int[] getLocationCoord(int pointId) {
+        ResourceManager.getRectangleParamsInto(41, pointId, 0, rectScratch);
+        return new int[]{rectScratch[0], rectScratch[1]};
+    }
+
     public static void loadLocationsCoordinates() {
         //x 209        y 289    Место крушения
-        locCoord4 = new int[]{ResourceManager.getRectangleParams(41, 4, 0)[0], 
-            ResourceManager.getRectangleParams(41, 4, 0)[1]};
+        locCoord4 = getLocationCoord(4);
         //x 197        y 281    Лагерь (Первый)
-        locCoord5 = new int[]{ResourceManager.getRectangleParams(41, 5, 0)[0], 
-            ResourceManager.getRectangleParams(41, 5, 0)[1]};
+        locCoord5 = getLocationCoord(5);
         //x 219        y 274    Найти артефакт на базе бандитов. Галош
-        locCoord6 = new int[]{ResourceManager.getRectangleParams(41, 6, 0)[0], 
-            ResourceManager.getRectangleParams(41, 6, 0)[1]};
-        //x 195        y 256    Найти сталкера в канализации. Ржавый
-        locCoord8 = new int[]{ResourceManager.getRectangleParams(41, 8, 0)[0], 
-            ResourceManager.getRectangleParams(41, 8, 0)[1]};
+        locCoord6 = getLocationCoord(6);
         //x 204        y 266    Убить бандитов на лесной дороге. Ржавый
-        locCoord7 = new int[]{ResourceManager.getRectangleParams(41, 7, 0)[0], 
-            ResourceManager.getRectangleParams(41, 7, 0)[1]};
+        locCoord7 = getLocationCoord(7);
+        //x 195        y 256    Найти сталкера в канализации. Ржавый
+        locCoord8 = getLocationCoord(8);
         //x 206        y 244    Найти командира в логове бандитов. Командование
-        locCoord9 = new int[]{ResourceManager.getRectangleParams(41, 9, 0)[0], 
-            ResourceManager.getRectangleParams(41, 9, 0)[1]};
+        locCoord9 = getLocationCoord(9);
         //x 206        y 222    Отправиться в лагерь сталкеров. Трусливый бандит
-        locCoord10 = new int[]{ResourceManager.getRectangleParams(41, 10, 0)[0], 
-            ResourceManager.getRectangleParams(41, 10, 0)[1]};
+        locCoord10 = getLocationCoord(10);
         //x 186        y 230    Достать батарейку. Батька
-        locCoord11 = new int[]{ResourceManager.getRectangleParams(41, 11, 0)[0], 
-            ResourceManager.getRectangleParams(41, 11, 0)[1]};
+        locCoord11 = getLocationCoord(11);
         //x 166        y 242    Разобраться с бандитами. Харя
-        locCoord12 = new int[]{ResourceManager.getRectangleParams(41, 12, 0)[0], 
-            ResourceManager.getRectangleParams(41, 12, 0)[1]};
+        locCoord12 = getLocationCoord(12);
         //x 102        y 280    Без описания
-        locCoord13 = new int[]{ResourceManager.getRectangleParams(41, 13, 0)[0], 
-            ResourceManager.getRectangleParams(41, 13, 0)[1]};
+        locCoord13 = getLocationCoord(13);
         //x 66        y 273     Ликвидировать учёного Маниковского. Кэп
-        locCoord14 = new int[]{ResourceManager.getRectangleParams(41, 14, 0)[0], 
-            ResourceManager.getRectangleParams(41, 14, 0)[1]};
+        locCoord14 = getLocationCoord(14);
         //x 88        y 252     Прибыть в "точку выхода". Командование
-        locCoord15 = new int[]{ResourceManager.getRectangleParams(41, 15, 0)[0], 
-            ResourceManager.getRectangleParams(41, 15, 0)[1]};
+        locCoord15 = getLocationCoord(15);
         //x 96        y 34      Найти ассистента учёного Кайназовского в убежище. Маниковский
-        locCoord16 = new int[]{ResourceManager.getRectangleParams(41, 16, 0)[0], 
-            ResourceManager.getRectangleParams(41, 16, 0)[1]};
+        locCoord16 = getLocationCoord(16);
         //x 169        y 50     Разобраться с друзьями Беломора. Беломор
-        locCoord17 = new int[]{ResourceManager.getRectangleParams(41, 17, 0)[0], 
-            ResourceManager.getRectangleParams(41, 17, 0)[1]};
+        locCoord17 = getLocationCoord(17);
         //x 114       y 80      Найти компакт-диск в канализации. Шланг
-        locCoord18 = new int[]{ResourceManager.getRectangleParams(41, 18, 0)[0], 
-            ResourceManager.getRectangleParams(41, 18, 0)[1]};
+        locCoord18 = getLocationCoord(18);
         //x 26        y 108     Отправиться в убежище второй группы и разобраться со сложившейся ситуацией. Кайназовский
-        locCoord19 = new int[]{ResourceManager.getRectangleParams(41, 19, 0)[0], 
-            ResourceManager.getRectangleParams(41, 19, 0)[1]};
+        locCoord19 = getLocationCoord(19);
         //x 26        y 108     Без описания
-        locCoord19second = new int[]{ResourceManager.getRectangleParams(41, 19, 0)[0], 
-            ResourceManager.getRectangleParams(41, 19, 0)[1]};
+        locCoord19second = getLocationCoord(19);
         locationsCoordinates = new int[][]{locCoord4, locCoord5, locCoord6, 
             locCoord7, locCoord8, locCoord9, locCoord10, locCoord11, locCoord12, 
             locCoord13, locCoord14, locCoord15, locCoord16, locCoord17, 
@@ -194,9 +199,14 @@ public final class PlayerHUD {
     //  ОРУЖЕЙНАЯ СИСТЕМА
     //Сама пушка
     private static void drawWeapon(byte weapId) {
+        //Ссылка на изображение и его размеры берутся один раз:
+        //раньше weaponHUDImages[weapId].getHeight() вызывался до 5 раз за кадр
+        Image weaponImage = weaponHUDImages[weapId];
+        int weaponHeight = weaponImage.getHeight();
+
         int var1 = SCREEN_HEIGHT - ResourceManager.getRectangleHeight(9) + 10;
-        int x = SCREEN_WIDTH - weaponHUDImages[weapId].getWidth();
-        int y = var1 - weaponHUDImages[weapId].getHeight();
+        int x = SCREEN_WIDTH - weaponImage.getWidth();
+        int y = var1 - weaponHeight;
         //рисуем вспышку от выстрела
         if (GameScene.shootShakeActive || Scripts.weaponFireflareHidden) {
             byte var4 = 0;
@@ -215,7 +225,9 @@ public final class PlayerHUD {
                     var5 = 20;
             }
 
-            graphics.drawImage(weaponFireImage, x + var4 - (weaponFireImage.getWidth() >> 1), y + var5 - (weaponFireImage.getHeight() >> 1), 0);
+            graphics.drawImage(weaponFireImage,
+                    x + var4 - (weaponFireImage.getWidth() >> 1),
+                    y + var5 - (weaponFireImage.getHeight() >> 1), 0);
             Scripts.weaponFireflareHidden = false;
         }
 
@@ -226,9 +238,9 @@ public final class PlayerHUD {
             timeDestination = Scripts.timeToReload;
             if (timeToCompare <= timeDestination) {
                 if (timeToCompare <= timeDestination / 2) {
-                    y += (var1 - weaponHUDImages[weapId].getHeight()) * timeToCompare / timeDestination;
+                    y += (var1 - weaponHeight) * timeToCompare / timeDestination;
                 } else {
-                    y = var1 - weaponHUDImages[weapId].getHeight() * timeToCompare / timeDestination;
+                    y = var1 - weaponHeight * timeToCompare / timeDestination;
                 }
             } else {
                 Scripts.gunReloadInProcess = false;
@@ -240,46 +252,57 @@ public final class PlayerHUD {
             timeDestination = Scripts.timeToSwitchWeapon;
             if (timeToCompare <= timeDestination) {
                 if (timeToCompare <= timeDestination / 2) {
-                    int var6 = var1 - weaponHUDImages[Scripts.EncasedWeapon].getHeight();
-                    int var7 = (var1 - weaponHUDImages[Scripts.EncasedWeapon].getHeight() - 10) * timeToCompare / timeDestination;
+                    Image encasedImage = weaponHUDImages[Scripts.EncasedWeapon];
+                    int encasedHeight = encasedImage.getHeight();
+
+                    int var6 = var1 - encasedHeight;
+                    int var7 = (var1 - encasedHeight - 10) * timeToCompare / timeDestination;
                     y = var6 + var7;
-                    x = SCREEN_WIDTH - weaponHUDImages[Scripts.EncasedWeapon].getWidth();
-                    graphics.drawImage(weaponHUDImages[Scripts.EncasedWeapon], x, y, 0);
+                    x = SCREEN_WIDTH - encasedImage.getWidth();
+                    graphics.drawImage(encasedImage, x, y, 0);
                     return;
                 }
 
-                y = var1 - weaponHUDImages[weapId].getHeight() * timeToCompare / timeDestination;
+                y = var1 - weaponHeight * timeToCompare / timeDestination;
             } else {
                 Scripts.gunSwitchInProcess = false;
             }
         }
 
         //Рисуем само оружие
-        graphics.drawImage(weaponHUDImages[weapId], x, y, 0);
+        graphics.drawImage(weaponImage, x, y, 0);
     }
     //Прицел
-    private static void drawCrosshair(byte type) {
-        int x = SCREEN_WIDTH / 2 - crosshairImages[type].getWidth() / 2;
-        int y = SCREEN_HEIGHT / 2 - crosshairImages[type].getHeight() / 2;
-        graphics.drawImage(crosshairImages[type], x, y, 0);
+    /**@param activeObjUnderCursor уже посчитанный результат
+     * GameScene.getActiveObjectIdUnderCursor(), чтобы не перебирать
+     * объекты комнаты второй раз за кадр*/
+    private static void drawCrosshair(byte type, boolean activeObjUnderCursor) {
+        //Изображение и его размеры берём один раз: раньше getWidth()/getHeight()
+        //на массиве вызывались до 8 раз за кадр
+        Image crosshair = crosshairImages[type];
+        int crosshairWidth = crosshair.getWidth();
+        int crosshairHeight = crosshair.getHeight();
+
+        int x = SCREEN_WIDTH / 2 - crosshairWidth / 2;
+        int y = SCREEN_HEIGHT / 2 - crosshairHeight / 2;
+        graphics.drawImage(crosshair, x, y, 0);
         //9.01.25 Добавлены чёрные области по краям от опт. прицела
         if (type == 2) {//Если используется оптический прицел
             //Заливаем окружение прицела чёрным цветом
             graphics.setColor(0, 0, 0);
-            int w1 = (SCREEN_WIDTH - crosshairImages[type].getWidth()) / 2;
+            int w1 = (SCREEN_WIDTH - crosshairWidth) / 2;
             //Левый край
             graphics.fillRect(0, 0, w1, SCREEN_HEIGHT);
-            int h1 = (SCREEN_HEIGHT - crosshairImages[type].getHeight()) / 2;
+            int h1 = (SCREEN_HEIGHT - crosshairHeight) / 2;
             //Верхний центр и вправо
-            graphics.fillRect(w1, 0, crosshairImages[type].getWidth() + w1, h1);
+            graphics.fillRect(w1, 0, crosshairWidth + w1, h1);
             //Правый край и вниз
             graphics.fillRect(SCREEN_WIDTH - w1, h1, w1, SCREEN_HEIGHT - h1);
             //Нижний центр
-            graphics.fillRect(w1, SCREEN_HEIGHT - h1,
-                    crosshairImages[type].getWidth(), h1);
+            graphics.fillRect(w1, SCREEN_HEIGHT - h1, crosshairWidth, h1);
         }
         //9.01.25
-        if (GameScene.getActiveObjectIdUnderCursor() && type == 0) {
+        if (activeObjUnderCursor && type == 0) {
             int var3;
             if ((var3 = getNPCNameTextId2(GameScene.getActivableObjState(GameScene.activableObjIdUnderCursor))) == -1) {
                 return;
@@ -306,81 +329,90 @@ public final class PlayerHUD {
                 playerDamaged = false;
             }
 
-            if (GameScene.damageEffect) {
-                graphics.drawImage(damageImage, 0, SCREEN_HEIGHT / 2 - damageImage.getHeight() / 2, 0);
-                graphics.drawRegion(damageImage, 0, 0, damageImage.getWidth(), damageImage.getHeight(), 2, SCREEN_WIDTH - damageImage.getWidth(), SCREEN_HEIGHT / 2 - damageImage.getHeight() / 2, 0);
-            } else if (GameScene.playerDamagedFromRightSide()) {
-                graphics.drawImage(damageImage, 0, SCREEN_HEIGHT / 2 - damageImage.getHeight() / 2, 0);
-            } else {
-                graphics.drawRegion(damageImage, 0, 0, damageImage.getWidth(), damageImage.getHeight(), 2, SCREEN_WIDTH - damageImage.getWidth(), SCREEN_HEIGHT / 2 - damageImage.getHeight() / 2, 0);
+            //Размеры индикатора считаем один раз вместо шести вызовов
+            int dmgWidth = damageImage.getWidth();
+            int dmgHeight = damageImage.getHeight();
+            int dmgY = SCREEN_HEIGHT / 2 - dmgHeight / 2;
+
+            boolean bothSides = GameScene.damageEffect;
+            boolean fromRight = bothSides || GameScene.playerDamagedFromRightSide();
+            boolean drawLeft = bothSides || fromRight;
+            boolean drawRight = bothSides || !fromRight;
+
+            if (drawLeft) {
+                graphics.drawImage(damageImage, 0, dmgY, 0);
+            }
+
+            if (drawRight) {
+                graphics.drawRegion(damageImage, 0, 0, dmgWidth, dmgHeight, 2,
+                        SCREEN_WIDTH - dmgWidth, dmgY, 0);
             }
         }
 
-        int var1 = 55 * Scripts.playerHealth / Scripts.playerMaxHealth;
-        int var2;
-        int var3;
+        int barWidth = 55 * Scripts.playerHealth / Scripts.playerMaxHealth;
+        int barX;
+        int barY;
+        int halfBarHeight = ResourceManager.getRectangleHeight(11) / 2 - 1;
+
         if (insideInv) {
-            var2 = ResourceManager.getRectangleParams(38, 7, 0)[0] + ResourceManager.getRectangleWidth(11);
-            var3 = ResourceManager.getRectangleParams(38, 7, 0)[1] + ResourceManager.getRectangleHeight(11) / 2 - 1;
+            //Один вызов вместо двух: раньше на каждый кадр создавалось
+            //по два int[4] только ради x и y
+            ResourceManager.getRectangleParamsInto(38, 7, 0, rectScratch);
+            barX = rectScratch[0] + ResourceManager.getRectangleWidth(11);
+            barY = rectScratch[1] + halfBarHeight;
         } else {
-            var2 = ResourceManager.getRectangleParams(11, 1, 0)[0] + 1;
-            var3 = ResourceManager.getRectangleParams(11, 1, 0)[1] + ResourceManager.getRectangleHeight(11) / 2 - 1;
+            ResourceManager.getRectangleParamsInto(11, 1, 0, rectScratch);
+            barX = rectScratch[0] + 1;
+            barY = rectScratch[1] + halfBarHeight;
         }
 
-        int var4 = 0;
-
-        for (byte var5 = 0; var5 < 3; ++var5) {
-            switch (var5) {
-                case 0: //
-                case 2:
-                    var4 = 9251614; //Тёмно-красный
-                    break;
-                case 1:
-                    var4 = 15704963; //Светло-красный
-            }
-
-            graphics.setColor(var4);
-            graphics.fillRect(var2, var3 + 3 * var5 / 3, var1, 1);
-        }
-
+        //Полоска здоровья: тёмная/светлая/тёмная линии по 1 пикселю
+        graphics.setColor(HEALTH_BAR_DARK);
+        graphics.fillRect(barX, barY, barWidth, 1);
+        graphics.setColor(HEALTH_BAR_LIGHT);
+        graphics.fillRect(barX, barY + 1, barWidth, 1);
+        graphics.setColor(HEALTH_BAR_DARK);
+        graphics.fillRect(barX, barY + 2, barWidth, 1);
     }
     //Если ширнулись антирадом
     private static void drawAntiradIndicator() {
-        int var0 = ResourceManager.getRectangleParams(12, 0, 0)[0];
-        int var1 = ResourceManager.getRectangleParams(12, 1, 0)[1] + ResourceManager.getRectangleHeight(12) / 2 - 1;
-        int var2 = ResourceManager.getRectangleParams(12, 1, 0)[0] + 1;
-        int var3 = 55 * Scripts.AntiradDuration / 20000;
-        graphics.drawImage(antiradHUDImage, var0, var1 - (ResourceManager.getRectangleHeight(12) / 2 - 1), 0);
-        int var4 = 0;
+        int halfHeight = ResourceManager.getRectangleHeight(12) / 2 - 1;
 
-        for (byte var5 = 0; var5 < 3; ++var5) {
-            switch (var5) {
-                case 0:
-                case 2:
-                    var4 = 1594115; //тёмно-зелёный цвет
-                    break;
-                case 1:
-                    var4 = 2670136; //светло-зелёный цвет
-            }
+        ResourceManager.getRectangleParamsInto(12, 0, 0, rectScratch);
+        int imageX = rectScratch[0];
 
-            graphics.setColor(var4);
-            graphics.fillRect(var2, var1 + 3 * var5 / 3, var3, 1);
-        }
+        ResourceManager.getRectangleParamsInto(12, 1, 0, rectScratch);
+        int barY = rectScratch[1] + halfHeight;
+        int barX = rectScratch[0] + 1;
 
+        int barWidth = 55 * Scripts.AntiradDuration / 20000;
+        graphics.drawImage(antiradHUDImage, imageX, barY - halfHeight, 0);
+
+        graphics.setColor(ANTIRAD_BAR_DARK);
+        graphics.fillRect(barX, barY, barWidth, 1);
+        graphics.setColor(ANTIRAD_BAR_LIGHT);
+        graphics.fillRect(barX, barY + 1, barWidth, 1);
+        graphics.setColor(ANTIRAD_BAR_DARK);
+        graphics.fillRect(barX, barY + 2, barWidth, 1);
     }
     /**Патроны в магазине и объём магазина*/
     private static void drawWeaponHUD() {
+        //getRectangleHeight() каждый раз лезет через три уровня индексов,
+        //поэтому кэшируем результат в локальной переменной
+        int panelHalfHeight = ResourceManager.getRectangleHeight(8) >> 1;
+
         graphics.setColor(0);
-        graphics.fillRect(0, SCREEN_HEIGHT - (ResourceManager.getRectangleHeight(8) >> 1), SCREEN_WIDTH, ResourceManager.getRectangleHeight(8) >> 1);
+        graphics.fillRect(0, SCREEN_HEIGHT - panelHalfHeight, SCREEN_WIDTH, panelHalfHeight);
         
         //интерфейс игровой сцены. Патроны, здоровье, кнопки, рамка
         //ResourceManager.drawUserInterfaceItems(graphics, 37, 0, 0);
         //Адаптивная реализация
         ModChanges.drawAdaptiveUI(graphics, 37, 0, 0);
         
+        int ammoBoxHeight = ResourceManager.getRectangleHeight(13);
         int var0 = SCREEN_WIDTH / 2 - 36 + 7;
-        int var1 = SCREEN_HEIGHT - ResourceManager.getRectangleHeight(13);
-        drawSoftButtonNames(1, 0, 1, true);//меню/menu
+        int var1 = SCREEN_HEIGHT - ammoBoxHeight;
+
         short rightSoftText;
         if (Scripts.ItemWalkieTalkieInInventaryBool) {
             rightSoftText = 388;//рация
@@ -390,12 +422,16 @@ public final class PlayerHUD {
             rightSoftText = 389;//оружие
         }
 
-        drawSoftButtonNames(1, 0, 1, true);
+        //Раньше левая софт-кнопка рисовалась дважды подряд одним и тем же
+        //вызовом - лишняя отрисовка текста каждый кадр
+        drawSoftButtonNames(1, 0, 1, true);//меню/menu
         drawSoftButtonNames(0, 1, rightSoftText, true);
+
+        int ammo = Scripts.playerWeaponsAmmo[Scripts.playerActiveWeapon];
         int var3 = TextCreator.getWideLineWidth(1, 377); //символ /
-        int var4 = var0 + 24 - (Scripts.playerWeaponsAmmo[Scripts.playerActiveWeapon] / 10 > 0 ? var3 * 2 : var3 + 1);
-        int yCoord = var1 + ResourceManager.getRectangleHeight(13) / 2 - TextCreator.getSymbolHeight(1) / 2;
-        TextCreator.drawNumber(1, Scripts.playerWeaponsAmmo[Scripts.playerActiveWeapon], var4, yCoord, 0);
+        int var4 = var0 + 24 - (ammo / 10 > 0 ? var3 * 2 : var3 + 1);
+        int yCoord = var1 + ammoBoxHeight / 2 - TextCreator.getSymbolHeight(1) / 2;
+        TextCreator.drawNumber(1, ammo, var4, yCoord, 0);
         int var6 = var0 + 24;
         TextCreator.drawLineByAnchor(1, 377, var6, yCoord, 0);// символ /
         int xCoord = var0 + 24 + var3;
@@ -429,13 +465,32 @@ public final class PlayerHUD {
         int length;
         //Создание двойного массива размером в число реплик
         dialogLinesBreaks = new Vector[length = Scripts.phracesIdArray.length];
+        dialogLinesBreaksColor = new byte[length];
 
         for (byte i = 0; i < length; ++i) {
             if (Scripts.phracesIdArray[i] != -1) {
                 dialogLinesBreaks[i] = TextCreator.splitOnLines(Scripts.phracesIdArray[i], ModChanges.dialogDrawWidth, 0);
+                dialogLinesBreaksColor[i] = 0;
+            } else {
+                dialogLinesBreaksColor[i] = -1;
             }
         }
 
+    }
+
+    /**Возвращает разбивку фразы на строки, пересчитывая её только если
+     * она ещё не посчитана или посчитана для другого цвета шрифта.
+     * Раньше splitOnLines вызывался для каждого ответа каждый кадр -
+     * это десятки Vector и int[2] в секунду плюс полный проход по тексту*/
+    private static Vector getCachedLinesBreaks(int phraceId, int color) {
+        if (dialogLinesBreaks[phraceId] == null
+                || dialogLinesBreaksColor[phraceId] != (byte) color) {
+            dialogLinesBreaks[phraceId] = TextCreator.splitOnLines(
+                    Scripts.phracesIdArray[phraceId], ModChanges.dialogDrawWidth, color);
+            dialogLinesBreaksColor[phraceId] = (byte) color;
+        }
+
+        return dialogLinesBreaks[phraceId];
     }
     //Сбрасываем время промотки текста
     public static void resetNPCPhraseOffsetByTime() {
@@ -447,9 +502,13 @@ public final class PlayerHUD {
     private static void drawNPCPhrase() {
         int symbHeight = TextCreator.getSymbolHeight(0);
         int windowLinesCapacity = 92 / symbHeight;
-        int phraceHeight = TextCreator.getSymbolHeight(0) * dialogLinesBreaks[Scripts.currentNpcPhrase * 2].size();
+        //Индекс и размер вычисляем один раз вместо четырёх обращений подряд
+        int npcPhraceId = Scripts.currentNpcPhrase * 2;
+        Vector npcLines = dialogLinesBreaks[npcPhraceId];
+        int npcLineCount = npcLines.size();
+        int phraceHeight = symbHeight * npcLineCount;
         //включить промотку текста, если он выходит за рамки
-        if (dialogLinesBreaks[Scripts.currentNpcPhrase * 2].size() > windowLinesCapacity) {
+        if (npcLineCount > windowLinesCapacity) {
             int timePassed;
             if ((timePassed = (int) (System.currentTimeMillis() - (long) refTime)) >= 4000 && timePassed - npcPhrasesTimePassed >= 200) {
                 npcPhrasesTimePassed = timePassed;
@@ -466,7 +525,7 @@ public final class PlayerHUD {
         }
 
         graphics.setClip(20, 24 + symbHeight, ModChanges.dialogDrawWidth, 91);
-        TextCreator.drawReplicInsideFrame(Scripts.phracesIdArray[Scripts.currentNpcPhrase * 2], 20, yNPCReplicOffset, 0, 0, graphics, 0, -1, dialogLinesBreaks[Scripts.currentNpcPhrase * 2]);
+        TextCreator.drawReplicInsideFrame(Scripts.phracesIdArray[npcPhraceId], 20, yNPCReplicOffset, 0, 0, graphics, 0, -1, npcLines);
     }
     //Рисуем ответы главгероя, если они есть
     private static void drawPlayerAnswers() {
@@ -485,7 +544,9 @@ public final class PlayerHUD {
                 int phraceId = (Scripts.currentNpcPhrase + var1) * 2 + 1;
                 byte var8 = Scripts.givenAnswersCount + 1 + var1 > Scripts.dialogStructure.length - 1 ? 0 : Scripts.dialogStructure[Scripts.givenAnswersCount + 1 + var1];
                 var1 += var8 > 1 ? var8 + 1 : var8;
-                dialogLinesBreaks[phraceId] = TextCreator.splitOnLines(Scripts.phracesIdArray[phraceId], ModChanges.dialogDrawWidth, color);
+                //Разбивка берётся из кэша, пересчитывается только при смене цвета
+                Vector answerLines = getCachedLinesBreaks(phraceId, color);
+                int answerLineCount = answerLines.size();
                 int symbolHeight = TextCreator.getSymbolHeight(color);
                 int var10 = yAnswersOffset;
                 boolean moreThanOneAnswer = Scripts.selectedAnswer != previousAnswer;
@@ -494,7 +555,7 @@ public final class PlayerHUD {
                     highlightCurrentAnswer = false;
                 }
 
-                boolean answerIsOffscreen = yAnswersOffset + dialogLinesBreaks[phraceId].size() * symbolHeight >= yAnswersWindowCapacity;
+                boolean answerIsOffscreen = yAnswersOffset + answerLineCount * symbolHeight >= yAnswersWindowCapacity;
                 //Если выбранный ответ зашёл за рамку
                 if (yAnswersOffset - offsetFromPreviousAnswer < yPlayerAnswersStart && answer == Scripts.selectedAnswer && !militaryDialog) {
                     offsetFromPreviousAnswer = 0;
@@ -513,17 +574,17 @@ public final class PlayerHUD {
                     ++offScreenAnswers;
                     if (offScreenAnswers >= 50) {//50
                         offsetFromPreviousAnswer += symbolHeight >> 3;
-                        if (yAnswersOffset + dialogLinesBreaks[phraceId].size() * symbolHeight - offsetFromPreviousAnswer <= yPlayerAnswersStart + 46) {
+                        if (yAnswersOffset + answerLineCount * symbolHeight - offsetFromPreviousAnswer <= yPlayerAnswersStart + 46) {
                             offsetFromPreviousAnswer = 0;
                             offScreenAnswers = 0;
                         }
                     }
                 }
 
-                TextCreator.drawReplicInsideFrame(Scripts.phracesIdArray[phraceId], 20, yAnswersOffset - offsetFromPreviousAnswer, 0, color, graphics, 0, -1, dialogLinesBreaks[phraceId]);
-                yAnswersOffset = yAnswersOffset + dialogLinesBreaks[phraceId].size() * symbolHeight + symbolHeight / 2;
+                TextCreator.drawReplicInsideFrame(Scripts.phracesIdArray[phraceId], 20, yAnswersOffset - offsetFromPreviousAnswer, 0, color, graphics, 0, -1, answerLines);
+                yAnswersOffset = yAnswersOffset + answerLineCount * symbolHeight + symbolHeight / 2;
                 if (answerIsOffscreen && answer == Scripts.selectedAnswer && !highlightCurrentAnswer && !militaryDialog) {
-                    offsetFromPreviousAnswer = var10 + dialogLinesBreaks[phraceId].size() * symbolHeight - yAnswersWindowCapacity;
+                    offsetFromPreviousAnswer = var10 + answerLineCount * symbolHeight - yAnswersWindowCapacity;
                     highlightCurrentAnswer = true;
                     return;
                 }
@@ -627,11 +688,15 @@ public final class PlayerHUD {
             int yDest = 10;
             short nameId;
             if ((nameId = getNpcNameTextId()) == 387) {
-                yDest = 10 + (ResourceManager.getRectangleParams(2, 6, 0)[3] 
-                        + ResourceManager.getRectangleParams(2, 7, 0)[3] 
-                        + ResourceManager.getRectangleParams(2, 8, 0)[3] 
-                        + ResourceManager.getRectangleParams(2, 9, 0)[3] 
-                        + ResourceManager.getRectangleParams(2, 10, 0)[3] - 12);
+                //Пять вызовов подряд создавали десять временных int[4]
+                //на каждый кадр диалога по рации
+                int heightSum = -12;
+                for (int part = 6; part <= 10; part++) {
+                    ResourceManager.getRectangleParamsInto(2, part, 0, rectScratch);
+                    heightSum += rectScratch[3];
+                }
+
+                yDest = 10 + heightSum;
             }
 
             TextCreator.drawLineByAnchor(0, nameId, 15, yDest, 0);
@@ -644,48 +709,43 @@ public final class PlayerHUD {
     //Софтовые клавиши. 1.1 не работают, как и 0.0
     public static void drawSoftButtonNames(int drawLeft, int left0right1, 
             int textId, boolean uiAlreadyDrawn) {
+        if (drawLeft != 1 && left0right1 != 1) return;
+
+        //Метрики кнопки считаем один раз на вызов
+        int softButtonWidth = ResourceManager.getRectangleWidth(8);
+        int softButtonHeight = ResourceManager.getRectangleHeight(8);
+        int height = SCREEN_HEIGHT - softButtonHeight + (uiAlreadyDrawn ? 1 : 2);
         int width;
-        int height;
 
         if (drawLeft == 1) {
             if (!uiAlreadyDrawn) {
                 ResourceManager.drawUserInterfaceItems(graphics, 8, 0, 0);
-                width = ResourceManager.getRectangleWidth(8) / 4;
-                height = SCREEN_HEIGHT - ResourceManager.getRectangleHeight(8) + 2;
-            } else {
-                width = ResourceManager.getRectangleWidth(8) / 4;
-                height = SCREEN_HEIGHT - ResourceManager.getRectangleHeight(8) + 1;
             }
+
+            width = softButtonWidth / 4;
 
             if (textId != -1) {
-                if (GameScene.currentGameState == 1) {
-                    TextCreator.drawLineByAnchor(1, textId, width, height, 0);
-                    return;
-                }
-
-                TextCreator.drawLineByAnchor(0, textId, width, height, 0);
+                int color = GameScene.currentGameState == 1 ? 1 : 0;
+                TextCreator.drawLineByAnchor(color, textId, width, height, 0);
             }
-        } else if (left0right1 == 1) {
+        } else {
             if (!uiAlreadyDrawn) {
                 ResourceManager.drawUserInterfaceItems(graphics, 9, 0, 0);
-                width = SCREEN_WIDTH - 3 * ResourceManager.getRectangleWidth(8) / 4;
-                height = SCREEN_HEIGHT - ResourceManager.getRectangleHeight(8) + 2;
-            } else {
-                width = SCREEN_WIDTH - 3 * ResourceManager.getRectangleWidth(8) / 4;
-                height = SCREEN_HEIGHT - ResourceManager.getRectangleHeight(8) + 1;
             }
+
+            width = SCREEN_WIDTH - 3 * softButtonWidth / 4;
 
             if (textId != -1) {
                 //id 389: оружие
-                if (textId == 389 && !Scripts.isItemEquipped((short) 117) && !Scripts.isItemEquipped((short) 118) && !Scripts.isItemEquipped((short) 119) || GameScene.currentGameState == 1) {
-                    TextCreator.drawLineByAnchor(1, textId, width, height, 0);
-                    return;
-                }
+                boolean grayed = GameScene.currentGameState == 1
+                        || (textId == 389
+                            && !Scripts.isItemEquipped((short) 117)
+                            && !Scripts.isItemEquipped((short) 118)
+                            && !Scripts.isItemEquipped((short) 119));
 
-                TextCreator.drawLineByAnchor(0, textId, width, height, 0);
+                TextCreator.drawLineByAnchor(grayed ? 1 : 0, textId, width, height, 0);
             }
         }
-
     }
 
     private static int getScrollX()
@@ -1115,17 +1175,23 @@ public final class PlayerHUD {
                     if (!GameScene.useThirdPerson) {
                         if (!Scripts.OpticalSight) {
                             drawWeapon(Scripts.playerActiveWeapon);
-                            if (!GameScene.getActiveObjectIdUnderCursor() && !GameScene.getOpenDoorIdUnderCursor()) {
+
+                            //Результат сохраняем: раньше getActiveObjectIdUnderCursor()
+                            //перебирал объекты комнаты дважды за кадр -
+                            //здесь и повторно внутри drawCrosshair
+                            boolean activeObjUnderCursor = GameScene.getActiveObjectIdUnderCursor();
+
+                            if (!activeObjUnderCursor && !GameScene.getOpenDoorIdUnderCursor()) {
                                 if (doorLocked) {
                                     DrawLockAtCenter();
                                 } else {
-                                    drawCrosshair((byte) 1);
+                                    drawCrosshair((byte) 1, false);
                                 }
                             } else {
-                                drawCrosshair((byte) 0);
+                                drawCrosshair((byte) 0, activeObjUnderCursor);
                             }
                         } else {
-                            drawCrosshair((byte) 2);
+                            drawCrosshair((byte) 2, false);
                         }
                     }
 

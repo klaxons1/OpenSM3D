@@ -439,24 +439,40 @@ public final class ResourceManager {
     }
 
     public static int[] getRectangleParams(int interfId, int var1, int var2) {
-        int rectangleNumber = interfaceImageAdditionalIds[interfId] + var1;
         int[] rectangleParamsMassive = new int[4];
-        int[] tempMassive = new int[]{0, 0, 0, 0};
-        rectangleParamsMassive[0] = interfaceImageXdest[rectangleNumber];
-        rectangleParamsMassive[1] = interfaceImageYdest[rectangleNumber];
-        short var6;
-        if ((var6 = interfacePackIds[rectangleNumber]) < 0) {
-            tempMassive = getRectangleParams(var6 & 127, var2, 0);
+        getRectangleParamsInto(interfId, var1, var2, rectangleParamsMassive);
+        return rectangleParamsMassive;
+    }
+
+    /**Версия getRectangleParams без выделения памяти: результат пишется в out
+     * (out[0]=x, out[1]=y, out[2]=width, out[3]=height).
+     * Старый вариант создавал два int[4] на каждый вызов, а вызывается он
+     * из отрисовки HUD десятки раз за кадр - это был основной источник мусора.*/
+    public static void getRectangleParamsInto(int interfId, int var1, int var2, int[] out) {
+        int rectangleNumber = interfaceImageAdditionalIds[interfId] + var1;
+
+        int x = interfaceImageXdest[rectangleNumber];
+        int y = interfaceImageYdest[rectangleNumber];
+        int width = 0;
+        int height = 0;
+
+        short packId;
+        if ((packId = interfacePackIds[rectangleNumber]) < 0) {
+            //Рекурсия для составных элементов, out переиспользуется
+            getRectangleParamsInto(packId & 127, var2, 0, out);
+            x += out[0];
+            y += out[1];
+            width = out[2];
+            height = out[3];
         } else {
-            rectangleParamsMassive[2] = interfaceImageWidth[var6];
-            rectangleParamsMassive[3] = interfaceImageHeight[var6];
+            width = interfaceImageWidth[packId];
+            height = interfaceImageHeight[packId];
         }
 
-        rectangleParamsMassive[0] += tempMassive[0];//xStart
-        rectangleParamsMassive[1] += tempMassive[1];//yStart
-        rectangleParamsMassive[2] += tempMassive[2];//width
-        rectangleParamsMassive[3] += tempMassive[3];//height
-        return rectangleParamsMassive;
+        out[0] = x;      //xStart
+        out[1] = y;      //yStart
+        out[2] = width;  //width
+        out[3] = height; //height
     }
 
     public static int getUIElementXcoord(int mainUINumber, int childElementNumber) {

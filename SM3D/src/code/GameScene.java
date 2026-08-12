@@ -115,6 +115,10 @@ public final class GameScene {
     public static Mesh[] bckMeshes;
     public static Sprite3D[] bckSprites;
     public static boolean[] bckSpritesAnimEnabled;
+    //Есть ли вообще анимированные спрайты в текущей комнате
+    private static boolean anyBckSpriteAnimated;
+    //Текущий кадр анимации каждого спрайта, чтобы не звать setCrop зря
+    private static byte[] bckSpritesFrame;
     private static int[] bckSpritesW;
     private static int[] bckSpritesH;
     private static byte[] roomBckMeshesMdlId;
@@ -301,6 +305,8 @@ public final class GameScene {
         staticBotMdlGroup = new Group[10];
         roomBotGroups = new Group[10];
         bckSpritesAnimEnabled = new boolean[32];
+        bckSpritesFrame = new byte[32];
+        anyBckSpriteAnimated = false;
         roomBckMeshesMdlId = new byte[32];
         rotatingLightId = -1;
         doorYAngle = new float[5];
@@ -522,6 +528,8 @@ public final class GameScene {
 				if(spr != null) {
 					if(objectTextureName[objMdlId].equals("sfire1.png")) {
 						bckSpritesAnimEnabled[roomObjId] = true;
+						anyBckSpriteAnimated = true;
+						bckSpritesFrame[roomObjId] = -1; //кадр ещё не выставлен
 						
 						Image2D fireImg = spr.getAppearance().getTexture(0).getImage();
 						
@@ -943,7 +951,6 @@ public final class GameScene {
                 var0[var4] = null;
             }
 
-            System.gc();
             byte var6 = botsCount[nextRoom];
 
             for(var4 = 1; var4 < 10; ++var4) {
@@ -957,8 +964,6 @@ public final class GameScene {
                 gameWorld.removeChild(roomMeshes[var4]);
                 roomMeshes[var4] = null;
             }
-
-            System.gc();
 
             for(var4 = 0; var4 < 10; ++var4) {
                 gameWorld.removeChild(activableObjMeshes[var4]);
@@ -977,6 +982,10 @@ public final class GameScene {
 
             gameWorld.removeChild(ambientLight);
             ambientLight = null;
+
+            //Три System.gc() подряд заменены одним в конце: ссылки к этому
+            //моменту уже обнулены, освобождается тот же объём памяти,
+            //но пауза при переходе между комнатами заметно короче
             System.gc();
         } catch (Exception var7) {
             var7.printStackTrace();
@@ -1110,6 +1119,7 @@ public final class GameScene {
 
     private static void setRoomLights(int roomId) {
         rotatingLightId = -1;
+        lastRotatingLightTime = -1; //свет новый - кэш кадра анимации сбрасываем
 
         for(int i = 0; i < lightsCount[roomId]; i++) {
 			float x = lightSettings[roomId][i][0];
@@ -1240,18 +1250,30 @@ public final class GameScene {
     //temp name
     private static float getActivObjYAngle(float x1, float y1, float x2, float y2, float x3, float y3) 
     {
-        float dist1to2 = MathUtils.distance2D(x1, y1, x2, y2);
-        float dist1to3 = MathUtils.distance2D(x1, y1, x3, y3);
-        float dist2to3 = MathUtils.distance2D(x2, y2, x3, y3);
-        return dist1to2 != 0.0F && dist1to3 != 0.0F ? (float) MathUtils.acos((dist1to2 * dist1to2 + dist1to3 * dist1to3 - dist2to3 * dist2to3) / (2.0F * dist1to2 * dist1to3)) : -500.0F;
+        //Теорема косинусов: в числителе нужны только квадраты расстояний,
+        //поэтому третий sqrt не считаем вовсе
+        float sq1to2 = MathUtils.distance2DSquared(x1, y1, x2, y2);
+        float sq1to3 = MathUtils.distance2DSquared(x1, y1, x3, y3);
+        float sq2to3 = MathUtils.distance2DSquared(x2, y2, x3, y3);
+
+        if(sq1to2 == 0.0F || sq1to3 == 0.0F) return -500.0F;
+
+        float dist1to2 = (float) Math.sqrt(sq1to2);
+        float dist1to3 = (float) Math.sqrt(sq1to3);
+
+        return MathUtils.acos((sq1to2 + sq1to3 - sq2to3) / (2.0F * dist1to2 * dist1to3));
     }
 
     //temp name
     private static float getXAngleACos(float var0, float var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8) {
-        float var9 = MathUtils.distance3D(var0, var1, var2, var3, var4, var5);
-        float var10 = MathUtils.distance3D(var0, var1, var2, var6, var7, var8);
-        float var11 = MathUtils.distance3D(var3, var4, var5, var6, var7, var8);
-        return (float) MathUtils.acos((var9 * var9 + var10 * var10 - var11 * var11) / (2.0F * var9 * var10));
+        float sqA = MathUtils.distance3DSquared(var0, var1, var2, var3, var4, var5);
+        float sqB = MathUtils.distance3DSquared(var0, var1, var2, var6, var7, var8);
+        float sqC = MathUtils.distance3DSquared(var3, var4, var5, var6, var7, var8);
+
+        float distA = (float) Math.sqrt(sqA);
+        float distB = (float) Math.sqrt(sqB);
+
+        return MathUtils.acos((sqA + sqB - sqC) / (2.0F * distA * distB));
     }
 
     private static void ConfigureAndActivateCamera() {
@@ -1267,6 +1289,8 @@ public final class GameScene {
         cameraYRot = 0.0F;
         cameraXRot = 0.0F;
         bckSpritesAnimEnabled = new boolean[32];
+        bckSpritesFrame = new byte[32];
+        anyBckSpriteAnimated = false;
         lastTerrainDamageTime = (int) gameTimeUnpaused;
         shootShakeActive = false;
         aimAssistActive = false;
@@ -1287,7 +1311,10 @@ public final class GameScene {
         gameWorld.removeChild(camera);
         camera = null; //useless
         camera = new Camera();
-        
+
+        //Камера новая - кэш настроек вьюпорта в renderWorld больше не актуален
+        invalidateViewportCache();
+
         float scrW = MainMenuScreen.scrWidth;
         float scrH = MainMenuScreen.scrHeight;
         
@@ -1352,13 +1379,14 @@ public final class GameScene {
         float lookAtX = roomSettings[roomId][0];
         float lookAtZ = roomSettings[roomId][2];
         
-        float var6 = MathUtils.distance2D(camX, camZ, lookAtX, lookAtZ);
-        float var7 = MathUtils.distance2D(camX, camZ, camX, camLookAtZ);
-        float var8 = MathUtils.distance2D(lookAtX, lookAtZ, camX, camLookAtZ);
-        
-        float cos = (var6 * var6 + var7 * var7 - var8 * var8) / (2.0F * var6 * var7);
-        
-        return (float) MathUtils.acos(cos);
+        float sq6 = MathUtils.distance2DSquared(camX, camZ, lookAtX, lookAtZ);
+        float sq7 = MathUtils.distance2DSquared(camX, camZ, camX, camLookAtZ);
+        float sq8 = MathUtils.distance2DSquared(lookAtX, lookAtZ, camX, camLookAtZ);
+
+        float cos = (sq6 + sq7 - sq8)
+                / (2.0F * (float) Math.sqrt(sq6) * (float) Math.sqrt(sq7));
+
+        return MathUtils.acos(cos);
     }
 
     private static void setBotAngles(int botId, int roomId, int botPosId) {
@@ -2123,23 +2151,43 @@ public final class GameScene {
         }
     }
 
+    //Время последнего кадра анимации вращающегося света
+    private static int lastRotatingLightTime = -1;
+
     private static void animateRotatingLight() {
         if(rotatingLightId != -1) {
+            //ВНИМАНИЕ: здесь именно "&", а не "%", как в оригинальной игре.
+            //Из-за этого time принимает лишь несколько разных значений,
+            //поэтому animate() имеет смысл вызывать только при их смене -
+            //это дорогой вызов в M3G, а раньше он выполнялся каждый кадр
             int time = (int) gameTimeUnpaused & 1000;
-            roomLights[rotatingLightId].animate(time);
+
+            if(time != lastRotatingLightTime) {
+                lastRotatingLightTime = time;
+                roomLights[rotatingLightId].animate(time);
+            }
         }
     }
 
     private static void animateBckSprites() {
+        //Ничего не анимировано - выходим сразу, не перебирая 32 слота
+        if(!anyBckSpriteAnimated) return;
+
         for(int i = 0; i < 32; i++) {
             if(bckSpritesAnimEnabled[i]) {
-                int w = GameScene.bckSpritesW[i] / 8;
-				int h = bckSpritesH[i];
-				
-                int frameTime = (int) (gameTimeUnpaused + (long) (i * 300)) % 1000 / 200;
-                int x = w * frameTime;
-				
-                bckSprites[i].setCrop(x, 0, w, h);
+                int frameTime = (int) ((gameTimeUnpaused + (long) (i * 300)) % 1000L) / 200;
+
+                //setCrop вызываем только при смене кадра анимации:
+                //анимация идёт на 5 кадрах, а метод дёргался каждый кадр
+                //отрисовки для каждого спрайта
+                if(frameTime != bckSpritesFrame[i]) {
+                    bckSpritesFrame[i] = (byte) frameTime;
+
+                    int w = bckSpritesW[i] / 8;
+                    int h = bckSpritesH[i];
+
+                    bckSprites[i].setCrop(w * frameTime, 0, w, h);
+                }
             }
         }
     }
@@ -2161,42 +2209,58 @@ public final class GameScene {
     }
 
     private static void countDeadBots() {//проверка на то, убиты ли все враги
-        if(botsCount[currentRoom] == 0) {
+        int roomBotsCount = botsCount[currentRoom];
+
+        if(roomBotsCount == 0) {
             allBotsKilledInRoom[currentLocation][currentRoom] = true;
 			return;
         }
 
-        int botsDead = 0;
+        //Ряд ботов текущей комнаты достаём один раз, а не на каждой итерации,
+        //и выходим на первом живом боте вместо полного подсчёта
+        boolean[] roomBotKilled = botKilled[currentRoom];
+        boolean allDead = true;
 
-        for(int botId = 0; botId < botsCount[currentRoom]; botId++) {
-            if(botKilled[currentRoom][botId]) botsDead++;
+        for(int botId = 0; botId < roomBotsCount; botId++) {
+            if(!roomBotKilled[botId]) {
+                allDead = false;
+                break;
+            }
         }
 
-        allBotsKilledInRoom[currentLocation][currentRoom] = botsDead == botsCount[currentRoom];
+        allBotsKilledInRoom[currentLocation][currentRoom] = allDead;
     }
 
     private static void updateBotsStates() {
         botsAlive = 0;
 
-        for(int i = 0; i < botsCount[currentRoom]; ++i) {
-            if(Scripts.endingCutscene) {
-                roomBotGroups[i].setRenderingEnable(true);
+        //Инварианты цикла выносим наружу: раньше на каждой итерации заново
+        //разыменовывались botSettings[currentRoom], botKilled[currentRoom]
+        //и allBotsKilledInRoom[currentLocation][currentRoom]
+        int roomBotsCount = botsCount[currentRoom];
+        boolean endingCutscene = Scripts.endingCutscene;
+        boolean[] roomBotKilled = botKilled[currentRoom];
+        float[][] roomBotSettings = botSettings[currentRoom];
+        boolean allKilledInRoom = allBotsKilledInRoom[currentLocation][currentRoom];
+
+        for(int i = 0; i < roomBotsCount; ++i) {
+            Group botGroup = roomBotGroups[i];
+
+            if(endingCutscene) {
+                botGroup.setRenderingEnable(true);
             } else {
-                if(botSettings[currentRoom][i][8] - 1 != currentDoorId) {
-                    roomBotGroups[i].setRenderingEnable(false);
-                    botActive[i] = false;
-                } else {
-                    roomBotGroups[i].setRenderingEnable(true);
-                    botActive[i] = true;
-					
-                    if(!botKilled[currentRoom][i]) {
-                        botsAlive++;
-                    }
+                boolean killed = roomBotKilled[i];
+                boolean atCurrentDoor = roomBotSettings[i][8] - 1 == currentDoorId;
+
+                botActive[i] = atCurrentDoor;
+
+                if(atCurrentDoor && !killed) {
+                    botsAlive++;
                 }
 
-                if(allBotsKilledInRoom[currentLocation][currentRoom] || botKilled[currentRoom][i]) {
-                    roomBotGroups[i].setRenderingEnable(true);
-                }
+                //setRenderingEnable вызывается один раз с итоговым значением,
+                //раньше для мёртвых ботов он вызывался дважды подряд
+                botGroup.setRenderingEnable(atCurrentDoor || allKilledInRoom || killed);
             }
         }
 
@@ -2336,48 +2400,42 @@ public final class GameScene {
             bckSprites[number] = null;
         }
 
-        System.gc();
-
         for(number = 0; number < 10; ++number) {
             gameWorld.removeChild(roomBotGroups[number]);
             roomBotGroups[number] = null;
         }
-
-        System.gc();
 
         for(number = 0; number < 32; ++number) {
             gameWorld.removeChild(roomMeshes[number]);
             roomMeshes[number] = null;
         }
 
-        System.gc();
-
         for(number = 0; number < 10; ++number) {
             gameWorld.removeChild(activableObjMeshes[number]);
             activableObjMeshes[number] = null;
         }
-
-        System.gc();
 
         for(number = 0; number < 32; ++number) {
             gameWorld.removeChild(roomLights[number]);
             roomLights[number] = null;
         }
 
-        System.gc();
-
         for(number = 0; number < 10; ++number) {
             gameWorld.removeChild(staticBotMdlGroup[number]);
             staticBotMdlGroup[number] = null;
         }
 
-        System.gc();
         gameWorld.removeChild(playerModel);
         playerModel = null;
-        System.gc();
+
         gameWorld.removeChild(ambientLight);
         ambientLight = null;
+
+        //Раньше System.gc() стоял после каждого цикла (8 полных сборок подряд).
+        //Ссылки обнуляются до сборки, поэтому одного вызова в конце достаточно,
+        //а освобождается ровно столько же памяти
         System.gc();
+
         notInRoom = true;
     }
 
@@ -2393,41 +2451,70 @@ public final class GameScene {
         //
     }
 
+    //Состояние прицела, для которого уже настроены вьюпорт и перспектива.
+    //-1 = ещё не настроены
+    private static int appliedViewportMode = -1;
+    //Кэш строки со значением fps, чтобы не создавать String каждый кадр
+    private static int cachedFpsValue = -1;
+    private static String cachedFpsText = "";
+
     public static void renderWorld(Graphics graphics) {
         try {
             if(currentGameState != -2 && currentGameState != 0 && currentGameState != 13 && currentGameState != 14) {
                 graphics3D.bindTarget(graphics, true, Graphics3D.OVERWRITE);
                 
                 //9.01.25 Меняем размер области отрисовки при прицеливании
-                if (Scripts.OpticalSight) {
-                    int w1 = (MainMenuScreen.scrWidth - PlayerHUD.crosshairImages[2].getWidth()) / 2;
-                    int h1 = (MainMenuScreen.scrHeight - PlayerHUD.crosshairImages[2].getHeight()) / 2;
-                    graphics3D.setViewport(w1, h1,
-                            PlayerHUD.crosshairImages[2].getWidth(),
-                            PlayerHUD.crosshairImages[2].getHeight());
-                    
-                    camera.setPerspective(30.0F, (float) PlayerHUD.crosshairImages[2].getWidth() / (float) PlayerHUD.crosshairImages[2].getHeight(), 0.1F, 10000.0F);
-                } else {
-                    graphics3D.setViewport(0, 0, MainMenuScreen.scrWidth, MainMenuScreen.scrHeight);
-                    
-                    camera.setPerspective(50.0F, (float) MainMenuScreen.scrWidth / (float) MainMenuScreen.scrHeight, 0.1F, 10000.0F);
+                //Вьюпорт и матрица перспективы пересчитываются только при
+                //переключении прицела, а не каждый кадр: setPerspective
+                //заново строит проекционную матрицу в M3G
+                int viewportMode = Scripts.OpticalSight ? 1 : 0;
+
+                if (viewportMode != appliedViewportMode) {
+                    if (viewportMode == 1) {
+                        int scopeWidth = PlayerHUD.crosshairImages[2].getWidth();
+                        int scopeHeight = PlayerHUD.crosshairImages[2].getHeight();
+                        int w1 = (MainMenuScreen.scrWidth - scopeWidth) / 2;
+                        int h1 = (MainMenuScreen.scrHeight - scopeHeight) / 2;
+
+                        graphics3D.setViewport(w1, h1, scopeWidth, scopeHeight);
+                        camera.setPerspective(30.0F, (float) scopeWidth / (float) scopeHeight, 0.1F, 10000.0F);
+                    } else {
+                        graphics3D.setViewport(0, 0, MainMenuScreen.scrWidth, MainMenuScreen.scrHeight);
+                        camera.setPerspective(50.0F, (float) MainMenuScreen.scrWidth / (float) MainMenuScreen.scrHeight, 0.1F, 10000.0F);
+                    }
+
+                    appliedViewportMode = viewportMode;
                 }
                 //
                 
                 graphics3D.render(gameWorld);
                 graphics3D.releaseTarget();
-                
+
+                //Счётчик обновляем всегда: MathUtils.fps используется
+                //в тряске камеры и в HUD, а раньше он считался только
+                //при включённом отображении и иначе навсегда оставался 30
+                int fps = MathUtils.calcFps();
+
                 if(fpsCounterEnabled==1) {
-                    int fps = MathUtils.calcFps();
+                    //Новая строка создаётся только когда значение изменилось
+                    if(fps != cachedFpsValue) {
+                        cachedFpsValue = fps;
+                        cachedFpsText = String.valueOf(fps);
+                    }
+
                     graphics.setColor(2670136);
-                    //graphics_cont.fillRect(200, 12, 60, 15);
-                    //graphics_cont.setColor(1594115);
-                    graphics.drawString(String.valueOf(fps), 200, 12, 0);
+                    graphics.drawString(cachedFpsText, 200, 12, 0);
                 }
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**Сбрасывает кэш настроек вьюпорта - вызывать, если вьюпорт/камера
+     * были изменены в обход renderWorld (смена комнаты, новая камера)*/
+    public static void invalidateViewportCache() {
+        appliedViewportMode = -1;
     }
 
 //<editor-fold defaultstate="collapsed" desc="Методы поворота камеры">  

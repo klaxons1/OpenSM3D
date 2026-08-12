@@ -186,10 +186,14 @@ public final class TextCreator {
 
     }
 
+    //Переиспользуемый буфер под цифры: drawNumber вызывается каждый кадр
+    //(патроны, здоровье, деньги), раньше на каждый вызов создавался byte[10]
+    private static final byte[] digitsBuffer = new byte[10];
+
     //Рисует число
     public static void drawNumber(int color, int number, int x, int y, int anchor) {
-        byte[] text = new byte[10];
-        drawTextByAnchor(color, text, 0, getDigitsCount(text, number), x, y, anchor);
+        drawTextByAnchor(color, digitsBuffer, 0,
+                getDigitsCount(digitsBuffer, number), x, y, anchor);
     }
 
     //Добыть адреса строк текста

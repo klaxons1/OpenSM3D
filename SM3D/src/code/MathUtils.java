@@ -15,35 +15,54 @@ public final class MathUtils {
         return (random.nextInt() & Integer.MAX_VALUE) % max;
     }
 
+    //Градусы в одном радиане, чтобы не делить на Math.PI в рантайме
+    private static final float RAD_TO_DEG = 57.295776F; // 180 / PI
+    private static final float PI_F = 3.1415927F;
+
     //https://developer.download.nvidia.com/cg/acos.html
-    public static double acos(float x) {
-        boolean negate = x < 0;
+    //Считаем во float: на CLDC-устройствах double-арифметика заметно медленнее,
+    //а точности float здесь с запасом (результат всё равно приводится к float)
+    public static float acos(float x) {
+        boolean negate = x < 0.0F;
 
-        x = Math.abs(x);
-        double ret = -0.0187293;
-        ret = ret * x;
-        ret = ret + 0.0742610;
-        ret = ret * x;
-        ret = ret - 0.2121144;
-        ret = ret * x;
-        ret = ret + 1.5707288;
-        ret = ret * Math.sqrt(1.0 - x);
+        if(negate) x = -x;
+        //Защита от NaN при накоплении погрешности во входном косинусе
+        if(x > 1.0F) x = 1.0F;
 
-        if(negate) ret = Math.PI - ret;
+        float ret = -0.0187293F;
+        ret = ret * x;
+        ret = ret + 0.0742610F;
+        ret = ret * x;
+        ret = ret - 0.2121144F;
+        ret = ret * x;
+        ret = ret + 1.5707288F;
+        ret = ret * (float) Math.sqrt(1.0F - x);
 
-        return ret / Math.PI * 180;
+        if(negate) ret = PI_F - ret;
+
+        return ret * RAD_TO_DEG;
     }
 
     public static float distance2D(float x1, float y1, float x2, float y2) {
-        return (float) Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+        return (float) Math.sqrt(distance2DSquared(x1, y1, x2, y2));
+    }
+
+    //Квадрат расстояния: без sqrt. Годится для сравнений и теоремы косинусов
+    public static float distance2DSquared(float x1, float y1, float x2, float y2) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        return dx * dx + dy * dy;
     }
 
     public static float distance3D(float x1, float y1, float z1, float x2, float y2, float z2) {
-        return (float) Math.sqrt(
-                (x2 - x1) * (x2 - x1)
-                + (y2 - y1) * (y2 - y1)
-                + (z2 - z1) * (z2 - z1)
-        );
+        return (float) Math.sqrt(distance3DSquared(x1, y1, z1, x2, y2, z2));
+    }
+
+    public static float distance3DSquared(float x1, float y1, float z1, float x2, float y2, float z2) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float dz = z2 - z1;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     public static final int isPositiveOrNegative(int x) //Число больше нуля?
@@ -52,21 +71,20 @@ public final class MathUtils {
     }
 
     public static final int calcFps() {
+        //Кадр считаем всегда, иначе один кадр из каждого замера терялся
+        framesCount++;
+
         long time = System.currentTimeMillis();
         long measureTime = time - previousTime;
-        
-        if(measureTime > 1000L) {
-            //todo зачем здесь * measureTime / 1000
-            fps = Math.max(1, (int) (framesCount * measureTime / 1000));
-            //"fps: " + fps; В оригинале вывода не было
-            //System.out.println("fps: " + fps);
+
+        if(measureTime >= 1000L) {
+            //Кадров в секунду = кадры * 1000 / прошедшее время (мс)
+            fps = Math.max(1, (int) ((long) framesCount * 1000L / measureTime));
 
             framesCount = 0;
             previousTime = time;
-        } else {
-            framesCount++;
         }
-        
+
         return fps;
     }
 
@@ -106,7 +124,8 @@ public final class MathUtils {
     
     public static int clamp(int value, int min, int max)
     {
-        Math.min(Math.max(value, min), max);
-        return value;
+        //Раньше результат Math.min/Math.max выбрасывался и возвращался
+        //исходный value - метод не делал ничего
+        return Math.min(Math.max(value, min), max);
     }
 }

@@ -3,7 +3,6 @@ package code;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.util.Vector;
 import javax.microedition.lcdui.Image;
 import javax.microedition.m3g.*;
 
@@ -35,8 +34,14 @@ public final class ResourceLoader {
     }
 
     private static int findTextureId(String path) {
-        for(byte i = 0; i < 100; i++) {
-            if(path.equals(texturesNames[i]) && !path.equals("")) {
+        //Пустой путь никогда не совпадает - проверяем один раз до цикла,
+        //раньше path.equals("") выполнялся на каждой из 100 итераций.
+        //Полный проход по массиву сохранён: clearTextures() обнуляет
+        //texturesCount, но оставляет переиспользуемые текстуры на своих местах
+        if(path == null || path.length() == 0) return -1;
+
+        for(int i = 0; i < 100; i++) {
+            if(path.equals(texturesNames[i])) {
                 return i;
             }
         }
@@ -121,34 +126,32 @@ public final class ResourceLoader {
         short[] positions = new short[polygonsCount * 3 * 3];
         short[] normals = new short[polygonsCount * 3 * 3];
 
+        //Внутренний цикл на 3 итерации развёрнут, умножения вынесены наружу
         for(int i = 0; i < polygonsCount * 3; ++i) {
-            int posId = positionsIds[i];
-            int normId = normalsIds[i];
+            int posId = positionsIds[i] * 3;
+            int normId = normalsIds[i] * 3;
+            int dest = i * 3;
 
-            for(int x = 0; x < 3; ++x) {
-                positions[i * 3 + x] = allPositions[posId * 3 + x];
-                normals[i * 3 + x] = allNormals[normId * 3 + x];
-            }
+            positions[dest] = allPositions[posId];
+            positions[dest + 1] = allPositions[posId + 1];
+            positions[dest + 2] = allPositions[posId + 2];
+
+            normals[dest] = allNormals[normId];
+            normals[dest + 1] = allNormals[normId + 1];
+            normals[dest + 2] = allNormals[normId + 2];
         }
 
-        Vector uvsVector = new Vector();
+        //Размер известен заранее, поэтому пишем сразу в short[].
+        //Раньше здесь создавался Vector и по два объекта Short на вершину -
+        //для модели в 1000 полигонов это 6000 лишних объектов в куче
+        int vertexCount = polygonsCount * 3;
+        short[] uvsMassive = new short[vertexCount * 2];
 
-        for(int i = 0; i < polygonsCount * 3; ++i) {
-            short uvId = vertexUVsID[i];
+        for(int i = 0; i < vertexCount; ++i) {
+            int uvId = vertexUVsID[i] * 2;
 
-            Short u = new Short(allUVs[uvId * 2 + 0]);
-            uvsVector.addElement(u);
-
-            Short v = new Short(allUVs[uvId * 2 + 1]);
-            uvsVector.addElement(v);
-        }
-
-        uvsVector.trimToSize();
-        short[] uvsMassive = new short[uvsVector.capacity()];
-
-        for(int i = 0; i < uvsMassive.length; ++i) {
-            Short uv = (Short) uvsVector.elementAt(i);
-            uvsMassive[i] = uv.shortValue();
+            uvsMassive[i * 2] = allUVs[uvId];
+            uvsMassive[i * 2 + 1] = allUVs[uvId + 1];
         }
         
         VertexArray vertexPositions = new VertexArray(positions.length / 3, 3, 2);
@@ -169,37 +172,31 @@ public final class ResourceLoader {
         Appearance[] appearanceMassive = new Appearance[submeshesCount];
 
         for(int sbMesh = 0; sbMesh < submeshesCount; sbMesh++) {
-            Vector triangleIndixesVector = new Vector();
-            Vector stripVector = new Vector();
+            //Сначала считаем, сколько полигонов принадлежит сабмешу,
+            //потом заполняем массивы нужного размера напрямую.
+            //Раньше использовались два Vector с боксингом каждого индекса
+            //в объект Short - по 4 объекта на полигон
+            int submeshPolygons = 0;
 
-            for(short i = 0; i < polygonsCount; i++) {
+            for(int i = 0; i < polygonsCount; i++) {
+                if(sbMesh == polygonsSubmeshIds[i]) submeshPolygons++;
+            }
+
+            int[] triangleIndexes = new int[submeshPolygons * 3];
+            int[] submeshStripLengths = new int[submeshPolygons];
+            int triangleId = 0;
+            int stripId = 0;
+
+            for(int i = 0; i < polygonsCount; i++) {
                 if(sbMesh == polygonsSubmeshIds[i]) {
-                    Short ind = new Short((short) (i * 3 + 0));
-                    triangleIndixesVector.addElement(ind);
-                    ind = new Short((short) (i * 3 + 1));
-                    triangleIndixesVector.addElement(ind);
-                    ind = new Short((short) (i * 3 + 2));
-                    triangleIndixesVector.addElement(ind);
+                    int base = i * 3;
 
-                    ind = new Short(stripMassive[i]);
-                    stripVector.addElement(ind);
+                    triangleIndexes[triangleId++] = base;
+                    triangleIndexes[triangleId++] = base + 1;
+                    triangleIndexes[triangleId++] = base + 2;
+
+                    submeshStripLengths[stripId++] = stripMassive[i];
                 }
-            }
-
-            triangleIndixesVector.trimToSize();
-            int[] triangleIndexes = new int[triangleIndixesVector.capacity()];
-
-            for(int i = 0; i < triangleIndexes.length; ++i) {
-                Short ind = (Short) triangleIndixesVector.elementAt(i);
-                triangleIndexes[i] = ind.shortValue();
-            }
-
-            stripVector.trimToSize();
-            int[] submeshStripLengths = new int[stripVector.capacity()];
-
-            for(int i = 0; i < submeshStripLengths.length; ++i) {
-                Short ind = (Short) stripVector.elementAt(i);
-                submeshStripLengths[i] = ind.shortValue();
             }
 
             appearanceMassive[sbMesh] = new Appearance();
@@ -236,7 +233,9 @@ public final class ResourceLoader {
                 String textureName;
                 if((textureName = submeshTexture[i]).length() != 0) {
                     mesh.getAppearance(i).setTexture(0, getTexture(textureName));
-                    System.gc();
+                    //System.gc() убран из цикла: сборка мусора вызывалась
+                    //на каждый сабмеш модели и растягивала загрузку комнаты.
+                    //Общий gc выполняется один раз после загрузки
                 }
             }
         } catch (Exception e) {
@@ -370,7 +369,8 @@ public final class ResourceLoader {
         //STALKER MOBILE HD
         //if(path.indexOf("glare") > -1) spr.scale(1.3f, 1.3f, 1.3f);
 
-        System.gc();
+        //System.gc() убран: getSprite вызывается в цикле для всех спрайтов
+        //комнаты, полная сборка после каждого спрайта была дорогой
         return spr;
     }
 }

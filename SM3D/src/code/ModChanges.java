@@ -74,24 +74,33 @@ public class ModChanges //Здесь буду размещать внесённ�
     
     //Добываем текст из txt
     public static void parseText() throws IOException {
+        //Файл читается один раз блоками, а не по одному байту в два прохода.
+        //Раньше на каждый байт файла вызывался read() (десятки тысяч
+        //нативных вызовов), после чего файл открывался и читался заново
         DataInputStream inputText = new DataInputStream(
                 Main.main.getClass().getResourceAsStream("/gamedata/text/allStrings.txt"));
-        byte[] tempByteArray = new byte[1];
 
-        //Чтение каждого бита вплоть до конца
+        byte[] byteText = new byte[8192];
         int inputLength = 0;
 
-        while (inputText.read(tempByteArray) != -1) {
-            inputLength++;
-        }
-        //System.out.println("End of the file, bytes readed:" + inputLength);
-        byte byteText[] = new byte[inputLength];
-        inputText.close();
-        inputText = new DataInputStream(
-                Main.main.getClass().getResourceAsStream("/gamedata/text/allStrings.txt"));
-        inputText.read(byteText);
+        try {
+            while (true) {
+                if (inputLength == byteText.length) {
+                    byte[] bigger = new byte[byteText.length << 1];
+                    System.arraycopy(byteText, 0, bigger, 0, inputLength);
+                    byteText = bigger;
+                }
 
-        String tempStr = new String(byteText, "UTF-8");
+                int read = inputText.read(byteText, inputLength, byteText.length - inputLength);
+                if (read == -1) break;
+
+                inputLength += read;
+            }
+        } finally {
+            inputText.close();
+        }
+
+        String tempStr = new String(byteText, 0, inputLength, "UTF-8");
 
 
         //System.out.println("tempStr length: " + tempStr.length());
@@ -118,8 +127,11 @@ public class ModChanges //Здесь буду размещать внесённ�
         int lineAdress = 0;
 
         String textStr;
-        byte[] trsStr = new byte[0];
-        //byte[] trsStr = new byte[inputLength];
+        //Буфер выделяется один раз с запасом (текст в байтах всегда короче
+        //исходного UTF-8 файла - один символ = один байт). Раньше на каждой
+        //строке создавался новый массив и копировался весь накопленный текст,
+        //то есть O(n^2) копирований при загрузке
+        byte[] trsStr = new byte[inputLength];
         short[] adrLine = new short[totalLineCount + 1];
         for (int i = 0; i <= totalLineCount; i++) {
             prevNumberStart = numberStart;
@@ -142,22 +154,27 @@ public class ModChanges //Здесь буду размещать внесённ�
             //Кладём набор символов в байт формате
             byte[] translatedBytes = translateText(textStr);
             int translatedLength = translatedBytes.length;
-            
-            //Динамический размер массива
-            byte[] prevBytes = trsStr;
-            trsStr = new byte[prevBytes.length+translatedBytes.length];
-            System.arraycopy(prevBytes, 0, trsStr, 0, prevBytes.length);
-            
+
+            //Дописываем строку в конец общего буфера
+            if (prevLineAdress + translatedLength > trsStr.length) {
+                byte[] bigger = new byte[prevLineAdress + translatedLength];
+                System.arraycopy(trsStr, 0, bigger, 0, prevLineAdress);
+                trsStr = bigger;
+            }
+
             System.arraycopy(translatedBytes, 0, trsStr, prevLineAdress, translatedLength);
 
             //Добавляем адрес к байтам в массив
 
             prevLineAdress = prevLineAdress + translatedLength;
             adrLine[Integer.parseInt(intStr)] = (short) prevLineAdress;
+        }
 
-            //System.arraycopy(translateText(textStr), 0, trsStr, prevLineAdress, translateText(textStr).length);
-            //lineAdress = trsStr.length;
-
+        //Обрезаем буфер до фактически использованного размера
+        if (prevLineAdress != trsStr.length) {
+            byte[] exact = new byte[prevLineAdress];
+            System.arraycopy(trsStr, 0, exact, 0, prevLineAdress);
+            trsStr = exact;
         }
 
         //Создание массива с адресами строк

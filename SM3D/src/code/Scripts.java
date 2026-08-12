@@ -1665,10 +1665,14 @@ public final class Scripts {
                         return;
                     }
 
-                    Keys.leftAccelerate = System.currentTimeMillis() - Keys.leftOr4PressTime >= 200L && Keys.leftOr4PressTime != -1L;
-                    Keys.rightAccelerate = System.currentTimeMillis() - Keys.righOr6PressTime >= 200L && Keys.righOr6PressTime != -1L;
-                    Keys.downAccelerate = System.currentTimeMillis() - Keys.downOr8PressTime >= 200L && Keys.downOr8PressTime != -1L;
-                    Keys.upAccelerate = System.currentTimeMillis() - Keys.upOr2PressTime >= 200L && Keys.upOr2PressTime != -1L;
+                    //Одно обращение к системным часам вместо четырёх:
+                    //System.currentTimeMillis() на J2ME - нативный вызов
+                    long now = System.currentTimeMillis();
+
+                    Keys.leftAccelerate = Keys.leftOr4PressTime != -1L && now - Keys.leftOr4PressTime >= 200L;
+                    Keys.rightAccelerate = Keys.righOr6PressTime != -1L && now - Keys.righOr6PressTime >= 200L;
+                    Keys.downAccelerate = Keys.downOr8PressTime != -1L && now - Keys.downOr8PressTime >= 200L;
+                    Keys.upAccelerate = Keys.upOr2PressTime != -1L && now - Keys.upOr2PressTime >= 200L;
                     if (Keys.fire || Keys.num5) {
                         Keys.fire = false;
                         Keys.num5 = false;
