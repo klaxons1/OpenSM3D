@@ -401,39 +401,21 @@ public class ModChanges //Здесь буду размещать внесённ�
     public static Image2D loadIndexedImage(String path) throws IOException {
         path = path.substring(0, path.length() - 3);
         
-        InputStream is = (new Object()).getClass().getResourceAsStream(path + "data");
-
-        int w = is.read() + 1;
-        int h = is.read() + 1;
-        byte[] indexes = new byte[w * h];
-
-        int pos = 0;
-        while(pos < indexes.length) {
-            pos += is.read(indexes, pos, indexes.length - pos);
+        InputStream data = ModChanges.class.getResourceAsStream(path + "data");
+        if(data == null) throw new IOException("Missing indexed texture: " + path);
+        try {
+            InputStream colors = ModChanges.class.getResourceAsStream(path + "data.pal");
+            if(colors == null) throw new IOException("Missing indexed palette: " + path);
+            try {
+                IndexedTexture texture = new IndexedTexture(new DataInputStream(data), new DataInputStream(colors));
+                return new Image2D(texture.opaque ? Image2D.RGB : Image2D.RGBA,
+                        texture.width, texture.height, texture.pixels, texture.palette);
+            } finally {
+                colors.close();
+            }
+        } finally {
+            data.close();
         }
-
-        is.close();
-        is = (new Object()).getClass().getResourceAsStream(path + "data.pal");
-
-        byte[] palette = new byte[256 * 4];
-
-        for(int i = 0; i < 256; i++) {
-            int rgb = 0;
-            rgb |= is.read() << 16;
-            rgb |= is.read() << 8;
-            rgb |= is.read();
-            if(i != 0 || rgb != 0x00ff00) rgb |= 0xff000000;
-            
-            palette[i * 4] = (byte) ((rgb & 0x00ff0000) >> 16);
-            palette[i * 4 + 1] = (byte) ((rgb & 0x0000ff00) >> 8);
-            palette[i * 4 + 2] = (byte) (rgb & 0x000000ff);
-            palette[i * 4 + 3] = (byte) ((rgb & 0xff000000) >>> 24);
-        }
-        
-        is.close();
-        
-        Image2D img2d = new Image2D(Image2D.RGBA, w, h, indexes, palette);
-        return img2d;
     }
 
     public static void drawAdaptiveUI(Graphics graphics, int uiNumber, int x, int y)

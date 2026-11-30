@@ -85,6 +85,7 @@ public final class MasterCanvas extends Canvas { //Общий канвас дл�
     //USELESS??? duplicate of Main.startApp todo remove?
     //Canvas shown on display
     public final void showNotify() {
+        MathUtils.resetFps();
         paused2 = false;
         GameScene.gamePaused = false;
         paused = false;

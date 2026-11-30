@@ -64,6 +64,7 @@ public final class GameScreen implements Screen {
     }
 
     public final boolean onShow(byte ScreenId) {
+        MathUtils.resetFps();
         return true;
     }
 }

@@ -3,7 +3,7 @@ package code;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.util.Vector;
+import java.io.InputStream;
 import javax.microedition.lcdui.Image;
 import javax.microedition.m3g.*;
 
@@ -15,15 +15,22 @@ public final class ResourceLoader {
     public static boolean[] texturesUsedTwice;
 
     public static void clearTextures() {
-        for(byte i = 0; i < 100; ++i) {
-            if(!texturesUsedTwice[i]) {
-                textures[i] = null;
-                texturesNames[i] = "";
+        int retained = 0;
+        for(int i = 0; i < texturesCount; ++i) {
+            if(texturesUsedTwice[i]) {
+                textures[retained] = textures[i];
+                texturesNames[retained] = texturesNames[i];
+                texturesUsedTwice[retained] = true;
+                retained++;
             }
         }
-
+        for(int i = retained; i < texturesCount; ++i) {
+            textures[i] = null;
+            texturesNames[i] = null;
+            texturesUsedTwice[i] = false;
+        }
+        texturesCount = retained;
         System.gc();
-        texturesCount = 0;
     }
 
     public static void initTexturesMassive() {
@@ -35,7 +42,7 @@ public final class ResourceLoader {
     }
 
     private static int findTextureId(String path) {
-        for(byte i = 0; i < 100; i++) {
+        for(int i = 0; i < texturesCount; i++) {
             if(path.equals(texturesNames[i]) && !path.equals("")) {
                 return i;
             }
@@ -45,224 +52,144 @@ public final class ResourceLoader {
     }
 
     public static Mesh loadZ1Model(String path) throws IOException {
-        DataInputStream dis = new DataInputStream(
-                Main.main.getClass().getResourceAsStream("/gamedata/meshes" + path)
-        );
-
-        dis.readLong();
-        dis.readLong();
-
-        byte submeshesCount = dis.readByte();
-        String[] submeshTexture = new String[submeshesCount];
-        float[] submeshAlphaTest = new float[submeshesCount];
-        byte[] submeshBlendingMode = new byte[submeshesCount];
-        byte[] submeshDoublesided = new byte[submeshesCount];
-
-        for(int i = 0; i < submeshTexture.length; ++i) {
-            char[] texNameChars = new char[dis.readByte()];
-
-            for(int i2 = 0; i2 < texNameChars.length; ++i2) {
-                texNameChars[i2] = (char) dis.readByte();
-            }
-
-            submeshTexture[i] = String.valueOf(texNameChars);
-            submeshAlphaTest[i] = dis.readByte();
-            submeshBlendingMode[i] = dis.readByte();
-            submeshDoublesided[i] = dis.readByte();
-        }
-
-        short[] allPositions = new short[dis.readShort() * 3];
-
-        for(int i = 0; i < allPositions.length; ++i) {
-            allPositions[i] = (short) dis.readByte();
-        }
-
-        short[] allNormals = new short[dis.readShort() * 3];
-
-        for(int i = 0; i < allNormals.length; ++i) {
-            allNormals[i] = (short) dis.readByte();
-        }
-
-        int uvXAdd = dis.readInt();
-        int uvYAdd = dis.readInt();
-        int uvScale = dis.readInt();
-        short[] allUVs = new short[dis.readShort() * 2];
-
-        for(int i = 0; i < allUVs.length; i+=2) {
-            allUVs[i] = (short) (dis.readUnsignedByte() + uvXAdd);
-            allUVs[i + 1] = (short) (dis.readUnsignedByte() + uvYAdd);
-        }
-
-        short polygonsCount = dis.readShort();
-        int[] positionsIds = new int[polygonsCount * 3];
-        int[] normalsIds = new int[polygonsCount * 3];
-        short[] vertexUVsID = new short[polygonsCount * 3];
-        short[] polygonsSubmeshIds = new short[polygonsCount];
-        byte[] stripMassive = new byte[polygonsCount];
-
-        for(int i = 0; i < polygonsCount; ++i) {
-            polygonsSubmeshIds[i] = dis.readByte();
-            stripMassive[i] = dis.readByte();
-        }
-
-        for(int i = 0; i < polygonsCount * 3; i++) {
-            positionsIds[i] = dis.readShort();
-        }
-
-        for(int i = 0; i < polygonsCount * 3; i++) {
-            normalsIds[i] = dis.readShort();
-        }
-
-        for(int i = 0; i < polygonsCount * 3; i++) {
-            vertexUVsID[i] = dis.readShort();
-        }
-        dis.close();
-
-        short[] positions = new short[polygonsCount * 3 * 3];
-        short[] normals = new short[polygonsCount * 3 * 3];
-
-        for(int i = 0; i < polygonsCount * 3; ++i) {
-            int posId = positionsIds[i];
-            int normId = normalsIds[i];
-
-            for(int x = 0; x < 3; ++x) {
-                positions[i * 3 + x] = allPositions[posId * 3 + x];
-                normals[i * 3 + x] = allNormals[normId * 3 + x];
-            }
-        }
-
-        Vector uvsVector = new Vector();
-
-        for(int i = 0; i < polygonsCount * 3; ++i) {
-            short uvId = vertexUVsID[i];
-
-            Short u = new Short(allUVs[uvId * 2 + 0]);
-            uvsVector.addElement(u);
-
-            Short v = new Short(allUVs[uvId * 2 + 1]);
-            uvsVector.addElement(v);
-        }
-
-        uvsVector.trimToSize();
-        short[] uvsMassive = new short[uvsVector.capacity()];
-
-        for(int i = 0; i < uvsMassive.length; ++i) {
-            Short uv = (Short) uvsVector.elementAt(i);
-            uvsMassive[i] = uv.shortValue();
-        }
-        
-        VertexArray vertexPositions = new VertexArray(positions.length / 3, 3, 2);
-        vertexPositions.set(0, positions.length / 3, positions);
-
-        VertexArray vertexUVS = new VertexArray(uvsMassive.length / 2, 2, 2);
-        vertexUVS.set(0, uvsMassive.length / 2, uvsMassive);
-        
-        VertexArray vertexNormals = new VertexArray(positions.length / 3, 3, 2);
-        vertexNormals.set(0, positions.length / 3, normals);
-        
-        VertexBuffer vb = new VertexBuffer();
-        vb.setPositions(vertexPositions, 1, null);
-        vb.setNormals(vertexNormals);
-        vb.setTexCoords(0, vertexUVS, uvScale / 1000000f, null);
-        
-        IndexBuffer[] indexBufferMassive = new IndexBuffer[submeshesCount];
-        Appearance[] appearanceMassive = new Appearance[submeshesCount];
-
-        for(int sbMesh = 0; sbMesh < submeshesCount; sbMesh++) {
-            Vector triangleIndixesVector = new Vector();
-            Vector stripVector = new Vector();
-
-            for(short i = 0; i < polygonsCount; i++) {
-                if(sbMesh == polygonsSubmeshIds[i]) {
-                    Short ind = new Short((short) (i * 3 + 0));
-                    triangleIndixesVector.addElement(ind);
-                    ind = new Short((short) (i * 3 + 1));
-                    triangleIndixesVector.addElement(ind);
-                    ind = new Short((short) (i * 3 + 2));
-                    triangleIndixesVector.addElement(ind);
-
-                    ind = new Short(stripMassive[i]);
-                    stripVector.addElement(ind);
-                }
-            }
-
-            triangleIndixesVector.trimToSize();
-            int[] triangleIndexes = new int[triangleIndixesVector.capacity()];
-
-            for(int i = 0; i < triangleIndexes.length; ++i) {
-                Short ind = (Short) triangleIndixesVector.elementAt(i);
-                triangleIndexes[i] = ind.shortValue();
-            }
-
-            stripVector.trimToSize();
-            int[] submeshStripLengths = new int[stripVector.capacity()];
-
-            for(int i = 0; i < submeshStripLengths.length; ++i) {
-                Short ind = (Short) stripVector.elementAt(i);
-                submeshStripLengths[i] = ind.shortValue();
-            }
-
-            appearanceMassive[sbMesh] = new Appearance();
-            CompositingMode cm = new CompositingMode();
-			cm.setAlphaWriteEnable(false);
-            
-            Material mat = new Material();
-            appearanceMassive[sbMesh].setMaterial(mat);
-            
-            if(submeshAlphaTest[sbMesh] == 0.0F) {
-                mat.setColor(Material.EMISSIVE, 0xffffffff);
-            /*} else if(submeshAlphaTest[sbMesh] < 0) {
-                //Glass material (??)
-                //From STALKER MOBILE HD
-                mat.setShininess(48);
-                mat.setColor(Material.SPECULAR, 0xffffffff);
-                mat.setColor(Material.DIFFUSE, 0xff888888);
-            */} else {
-                cm.setAlphaThreshold(submeshAlphaTest[sbMesh] / 100.0F);
-            }
-
-            if(submeshBlendingMode[sbMesh] != 0) {
-                cm.setBlending(submeshBlendingMode[sbMesh]);
-            }
-
-            appearanceMassive[sbMesh].setCompositingMode(cm);
-            indexBufferMassive[sbMesh] = new TriangleStripArray(triangleIndexes, submeshStripLengths);
-        }
-
-        Mesh mesh = new Mesh(vb, indexBufferMassive, appearanceMassive);
+        InputStream input = Main.main.getClass().getResourceAsStream("/gamedata/meshes" + path);
+        if(input == null) throw new IOException("Missing Z1 model: " + path);
+        DataInputStream dis = new DataInputStream(input);
 
         try {
-            for(int i = 0; i < submeshesCount; ++i) {
-                String textureName;
-                if((textureName = submeshTexture[i]).length() != 0) {
-                    mesh.getAppearance(i).setTexture(0, getTexture(textureName));
-                    System.gc();
+            dis.readLong();
+            dis.readLong();
+
+            int submeshesCount = dis.readUnsignedByte();
+            if(submeshesCount == 0) throw new IOException("Empty Z1 model: " + path);
+            String[] submeshTexture = new String[submeshesCount];
+            float[] submeshAlphaTest = new float[submeshesCount];
+            byte[] submeshBlendingMode = new byte[submeshesCount];
+            byte[] submeshDoublesided = new byte[submeshesCount];
+
+            for(int i = 0; i < submeshTexture.length; ++i) {
+                char[] texNameChars = new char[dis.readUnsignedByte()];
+
+                for(int i2 = 0; i2 < texNameChars.length; ++i2) {
+                    texNameChars[i2] = (char) dis.readByte();
                 }
+
+                submeshTexture[i] = String.valueOf(texNameChars);
+                submeshAlphaTest[i] = dis.readByte();
+                submeshBlendingMode[i] = dis.readByte();
+                submeshDoublesided[i] = dis.readByte();
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
 
-        PolygonMode pm = new PolygonMode();
-        pm.setPerspectiveCorrectionEnable(true);
-        pm.setCulling(submeshDoublesided[0] == 1 ? PolygonMode.CULL_NONE : PolygonMode.CULL_BACK);
+            Z1Geometry geometry = Z1Geometry.read(dis, submeshesCount);
+            int vertexCount = geometry.positions.length / 3;
+            VertexArray vertexPositions = new VertexArray(vertexCount, 3, 2);
+            vertexPositions.set(0, vertexCount, geometry.positions);
+            VertexArray vertexNormals = new VertexArray(vertexCount, 3, 2);
+            vertexNormals.set(0, vertexCount, geometry.normals);
+            VertexArray vertexUVS = new VertexArray(vertexCount, 2, 2);
+            vertexUVS.set(0, vertexCount, geometry.texCoords);
+            VertexBuffer vb = new VertexBuffer();
+            vb.setPositions(vertexPositions, 1, null);
+            vb.setNormals(vertexNormals);
+            vb.setTexCoords(0, vertexUVS, geometry.uvScale, null);
 
-        for(byte i = 0; i < submeshesCount; ++i) {
-            if(submeshDoublesided[i] == 1) {
-                pm.setTwoSidedLightingEnable(true);
-                break;
+            IndexBuffer[] indexBufferMassive = new IndexBuffer[submeshesCount];
+            Appearance[] appearanceMassive = new Appearance[submeshesCount];
+
+            for(int sbMesh = 0; sbMesh < submeshesCount; sbMesh++) {
+                appearanceMassive[sbMesh] = new Appearance();
+                CompositingMode cm = new CompositingMode();
+            cm.setAlphaWriteEnable(false);
+
+                Material mat = new Material();
+                appearanceMassive[sbMesh].setMaterial(mat);
+
+                if(submeshAlphaTest[sbMesh] == 0.0F) {
+                    mat.setColor(Material.EMISSIVE, 0xffffffff);
+                /*} else if(submeshAlphaTest[sbMesh] < 0) {
+                    //Glass material (??)
+                    //From STALKER MOBILE HD
+                    mat.setShininess(48);
+                    mat.setColor(Material.SPECULAR, 0xffffffff);
+                    mat.setColor(Material.DIFFUSE, 0xff888888);
+                */} else {
+                    cm.setAlphaThreshold(submeshAlphaTest[sbMesh] / 100.0F);
+                }
+
+                if(submeshBlendingMode[sbMesh] != 0) {
+                    cm.setBlending(submeshBlendingMode[sbMesh]);
+                }
+
+                appearanceMassive[sbMesh].setCompositingMode(cm);
+                indexBufferMassive[sbMesh] = new TriangleStripArray(geometry.indices[sbMesh], geometry.stripLengths[sbMesh]);
             }
-        }
 
-        for(int i = 0; i < submeshesCount; ++i) {
-            mesh.getAppearance(i).setPolygonMode(pm);
-        }
+            Mesh mesh = new Mesh(vb, indexBufferMassive, appearanceMassive);
 
-        mesh.setScale(0.1F, 0.1F, 0.1F);
-		
-		ModChanges.updateZ1Models(mesh, path);
-		
-        return mesh;
+            try {
+                for(int i = 0; i < submeshesCount; ++i) {
+                    String textureName;
+                    if((textureName = submeshTexture[i]).length() != 0) {
+                        Texture2D texture = getTexture(textureName);
+                        mesh.getAppearance(i).setTexture(0, texture);
+                        // Z1 has no vertex colors or node alpha animation. RGB textures are opaque.
+                        // Keep the material unchanged: threshold zero in the file also means emissive.
+                        if(texture != null && texture.getImage().getFormat() == Image2D.RGB) {
+                            mesh.getAppearance(i).getCompositingMode().setAlphaThreshold(0);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            PolygonMode[] polygonModes = new PolygonMode[2];
+            for(int i = 0; i < submeshesCount; ++i) {
+                int mode = submeshDoublesided[i] == 1 ? 1 : 0;
+                if(polygonModes[mode] == null) {
+                    PolygonMode pm = new PolygonMode();
+                    pm.setPerspectiveCorrectionEnable(true);
+                    pm.setCulling(mode == 1 ? PolygonMode.CULL_NONE : PolygonMode.CULL_BACK);
+                    pm.setTwoSidedLightingEnable(mode == 1);
+                    polygonModes[mode] = pm;
+                }
+                mesh.getAppearance(i).setPolygonMode(polygonModes[mode]);
+            }
+
+            mesh.setScale(0.1F, 0.1F, 0.1F);
+
+            ModChanges.updateZ1Models(mesh, path);
+
+            return mesh;
+        } finally {
+            dis.close();
+        }
+    }
+
+    private static void cacheTexture(String path, Texture2D texture) {
+        if(texturesCount < textures.length) {
+            texturesNames[texturesCount] = path;
+            textures[texturesCount] = texture;
+            texturesUsedTwice[texturesCount] = false;
+            texturesCount++;
+        }
+    }
+
+    static Image2D createTextureImage(Image image) {
+        int width = image.getWidth();
+        int[] row = new int[width];
+        for(int y = 0; y < image.getHeight(); y++) {
+            image.getRGB(row, 0, width, 0, y, width, 1);
+            if(!isOpaqueRow(row)) return new Image2D(Image2D.RGBA, image);
+        }
+        return new Image2D(Image2D.RGB, image);
+    }
+
+    static boolean isOpaqueRow(int[] pixels) {
+        for(int i = 0; i < pixels.length; i++) {
+            if((pixels[i] >>> 24) != 255) return false;
+        }
+        return true;
     }
 
     public static Texture2D getTexture(String path) {
@@ -283,14 +210,12 @@ public final class ResourceLoader {
                 } else {
                     Image img = Image.createImage(textureAdress);
                     //Todo не использовать RGBA, когда возможно
-                    img2d = new Image2D(Image2D.RGBA, img);
+                    img2d = createTextureImage(img);
                 }
                 
                 tex = new Texture2D(img2d);
                 
-                texturesNames[texturesCount] = path;
-                textures[texturesCount] = tex;
-                texturesCount++;
+                cacheTexture(path, tex);
             }
 
             tex.setBlending(Texture2D.FUNC_MODULATE);
@@ -329,9 +254,7 @@ public final class ResourceLoader {
                 img2D = new Image2D(Image2D.RGBA, img);
                 tex = new Texture2D(img2D);
                 
-                texturesNames[texturesCount] = path;
-                textures[texturesCount] = tex;
-                texturesCount++;
+                cacheTexture(path, tex);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -370,7 +293,6 @@ public final class ResourceLoader {
         //STALKER MOBILE HD
         //if(path.indexOf("glare") > -1) spr.scale(1.3f, 1.3f, 1.3f);
 
-        System.gc();
         return spr;
     }
 }

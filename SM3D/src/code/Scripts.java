@@ -599,7 +599,7 @@ public final class Scripts {
             gunSoundPlayed = false;
             if (OpticalSight) {
                 OpticalSight = false;
-                GameScene.camera.setPerspective(50.0F, (float) MainMenuScreen.scrWidth / (float) MainMenuScreen.scrHeight, 0.1F, 10000.0F);
+                GameScene.updateCameraProjection();
             }
         }
     }
@@ -615,14 +615,14 @@ public final class Scripts {
 
         useItem(var0);
         OpticalSight = false;
-        GameScene.camera.setPerspective(50.0F, (float) MainMenuScreen.scrWidth / (float) MainMenuScreen.scrHeight, 0.1F, 10000.0F);
+        GameScene.updateCameraProjection();
     }
 
     private static void reloadGun(byte gunNumber) {
         if (gunNumber != 0) {
             if (!gunSwitchInProcess) {
                 OpticalSight = false;
-                GameScene.camera.setPerspective(50.0F, (float) MainMenuScreen.scrWidth / (float) MainMenuScreen.scrHeight, 0.1F, 10000.0F);
+                GameScene.updateCameraProjection();
                 switch (gunNumber) {
                     case 1:
                         if (!searchItem((short) AK74_MAG)) {

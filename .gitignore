@@ -1,8 +1,9 @@
-<<<<<<< HEAD
 /SM3D/nbproject/private/
 /SM3D/build/
 /SM3D/dist/
-=======
+/.cache/
+__pycache__/
+
 # Compiled class file
 *.class
 
@@ -24,7 +25,9 @@
 *.tar.gz
 *.rar
 
+# The requested installable build is versioned; toolchains and intermediates are not.
+!/artifacts/OpenSM3D-symbian-perf.jar
+
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
->>>>>>> b68b6ee7a00600dd415bd6e1f6e0cd07c5dc8d0b

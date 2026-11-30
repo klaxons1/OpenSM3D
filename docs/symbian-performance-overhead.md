@@ -1,5 +1,7 @@
 # OpenSM3D: Symbian performance overhead
 
+> Baseline analysis, before the performance patch. See [the performance build](symbian-build.md) for implemented fixes and installable artifacts. Historical counts and code excerpts below describe the baseline revision, not the patched loader.
+
 ## Verdict
 
 **Software GLES rasterization is the leading steady-frame bottleneck hypothesis.** Textured overdraw and widespread alpha testing deserve the first device test.
@@ -20,7 +22,7 @@ External revisions are pinned for repeatable inspection:
 - [GLES source, SOMETHINKWORKS](https://github.com/klaxons1/GegberaGLES1RE/tree/4b31ebc4ff52576207409c592884542b6e247503), a reconstructed driver, not verified here against an installed phone binary.
 - [Requested writing skill](https://github.com/JuliusBrussee/caveman/blob/41d4d9afb04a62a4ced3285326998b44895493b1/skills/caveman/SKILL.md): answer first, remove filler, preserve technical facts.
 
-Game links below refer to this checkout. External links identify exact source lines. Asset counts cover `SM3D/res`, not the separate `SM3D/ogres` directory.
+Relative game links are navigation aids into this checkout; changed line numbers may have shifted. Consult the stated baseline revision for original code. External links identify exact source lines. Asset counts cover `SM3D/res`, not the separate `SM3D/ogres` directory.
 
 ## 1. Where each frame spends work
 

@@ -1,6 +1,16 @@
 # OpenSM3D
 *Inspired by the true lovers of three-dimensional mobile games*
 
+## Symbian performance build
+
+[Download JAR](artifacts/OpenSM3D-symbian-perf.jar) · [JAD](artifacts/OpenSM3D-symbian-perf.jad) · [Fixes, tests, and build instructions](docs/symbian-build.md)
+
+Compiled and CLDC-preverified with LLM-J2ME-SUITE. Not yet tested on a phone or emulator.
+
+```sh
+python3 tools/build.py
+```
+
 Open Stalker Mobile 3D a.k.a. OpenSM3D представляет собой декомпилированный и частично деобфусцированный код, который можно свободно изменять, отлаживать и компилировать для запуска на эмуляторах и телефонах.
 
 Цели на текущий момент:

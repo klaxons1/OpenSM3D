@@ -52,19 +52,30 @@ public final class MathUtils {
     }
 
     public static final int calcFps() {
-        long time = System.currentTimeMillis();
+        return calcFps(System.currentTimeMillis());
+    }
+
+    public static void resetFps() {
+        previousTime = System.currentTimeMillis();
+        framesCount = 0;
+        fps = 30;
+    }
+
+    static int calcFps(long time) {
+        if(time < previousTime) {
+            previousTime = time;
+            framesCount = 0;
+        }
         long measureTime = time - previousTime;
-        
-        if(measureTime > 1000L) {
+        framesCount++;
+        if(measureTime >= 1000L) {
             //todo зачем здесь * measureTime / 1000
-            fps = Math.max(1, (int) (framesCount * measureTime / 1000));
+            fps = Math.max(1, (int) (framesCount * 1000L / measureTime));
             //"fps: " + fps; В оригинале вывода не было
             //System.out.println("fps: " + fps);
 
             framesCount = 0;
             previousTime = time;
-        } else {
-            framesCount++;
         }
         
         return fps;

@@ -1,0 +1,11 @@
+Manifest-Version: 1.0
+MIDlet-1: Stalker Mobile 3D,/icon.png,code.Main
+MIDlet-Name: Stalker Mobile 3D
+MIDlet-Vendor: Freeware
+MIDlet-Version: 1.2.5
+MIDlet-Icon: /icon.png
+MicroEdition-Configuration: CLDC-1.1
+MicroEdition-Profile: MIDP-2.0
+ShowFPS: 0
+MIDlet-Jar-URL: OpenSM3D-symbian-perf.jar
+MIDlet-Jar-Size: 475758

@@ -264,6 +264,10 @@ public final class GameScene {
     private static int tickDuration;
    //Возвращаю старый дебаггер
     private static int fpsCounterEnabled;
+    private static Camera projectionCamera;
+    private static int projectionWidth;
+    private static int projectionHeight;
+    private static boolean projectionOpticalSight;
 	
 	//some timers ?
     private static int timeToEndGame;
@@ -1288,10 +1292,8 @@ public final class GameScene {
         camera = null; //useless
         camera = new Camera();
         
-        float scrW = MainMenuScreen.scrWidth;
-        float scrH = MainMenuScreen.scrHeight;
-        
-        camera.setPerspective(50, scrW / scrH, 0.1f, 10000);
+        updateCameraProjection();
+        MathUtils.resetFps();
         gameWorld.addChild(camera);
         
         camera.setRenderingEnable(true);
@@ -2336,47 +2338,41 @@ public final class GameScene {
             bckSprites[number] = null;
         }
 
-        System.gc();
 
         for(number = 0; number < 10; ++number) {
             gameWorld.removeChild(roomBotGroups[number]);
             roomBotGroups[number] = null;
         }
 
-        System.gc();
 
         for(number = 0; number < 32; ++number) {
             gameWorld.removeChild(roomMeshes[number]);
             roomMeshes[number] = null;
         }
 
-        System.gc();
 
         for(number = 0; number < 10; ++number) {
             gameWorld.removeChild(activableObjMeshes[number]);
             activableObjMeshes[number] = null;
         }
 
-        System.gc();
 
         for(number = 0; number < 32; ++number) {
             gameWorld.removeChild(roomLights[number]);
             roomLights[number] = null;
         }
 
-        System.gc();
 
         for(number = 0; number < 10; ++number) {
             gameWorld.removeChild(staticBotMdlGroup[number]);
             staticBotMdlGroup[number] = null;
         }
 
-        System.gc();
         gameWorld.removeChild(playerModel);
         playerModel = null;
-        System.gc();
         gameWorld.removeChild(ambientLight);
         ambientLight = null;
+        projectionCamera = null;
         System.gc();
         notInRoom = true;
     }
@@ -2393,32 +2389,47 @@ public final class GameScene {
         //
     }
 
+    public static void updateCameraProjection() {
+        if(camera == null) return;
+        boolean opticalSight = Scripts.OpticalSight && PlayerHUD.crosshairImages != null
+                && PlayerHUD.crosshairImages[2] != null;
+        int width = opticalSight ? PlayerHUD.crosshairImages[2].getWidth() : MainMenuScreen.scrWidth;
+        int height = opticalSight ? PlayerHUD.crosshairImages[2].getHeight() : MainMenuScreen.scrHeight;
+        if(camera != projectionCamera || width != projectionWidth || height != projectionHeight
+                || opticalSight != projectionOpticalSight) {
+            camera.setPerspective(opticalSight ? 30.0F : 50.0F,
+                    (float) width / (float) height, 0.1F, 10000.0F);
+            projectionCamera = camera;
+            projectionWidth = width;
+            projectionHeight = height;
+            projectionOpticalSight = opticalSight;
+        }
+    }
+
     public static void renderWorld(Graphics graphics) {
         try {
             if(currentGameState != -2 && currentGameState != 0 && currentGameState != 13 && currentGameState != 14) {
                 graphics3D.bindTarget(graphics, true, Graphics3D.OVERWRITE);
-                
-                //9.01.25 Меняем размер области отрисовки при прицеливании
-                if (Scripts.OpticalSight) {
-                    int w1 = (MainMenuScreen.scrWidth - PlayerHUD.crosshairImages[2].getWidth()) / 2;
-                    int h1 = (MainMenuScreen.scrHeight - PlayerHUD.crosshairImages[2].getHeight()) / 2;
-                    graphics3D.setViewport(w1, h1,
-                            PlayerHUD.crosshairImages[2].getWidth(),
-                            PlayerHUD.crosshairImages[2].getHeight());
-                    
-                    camera.setPerspective(30.0F, (float) PlayerHUD.crosshairImages[2].getWidth() / (float) PlayerHUD.crosshairImages[2].getHeight(), 0.1F, 10000.0F);
-                } else {
-                    graphics3D.setViewport(0, 0, MainMenuScreen.scrWidth, MainMenuScreen.scrHeight);
-                    
-                    camera.setPerspective(50.0F, (float) MainMenuScreen.scrWidth / (float) MainMenuScreen.scrHeight, 0.1F, 10000.0F);
+                try {
+                    //9.01.25 Меняем размер области отрисовки при прицеливании
+                    if (Scripts.OpticalSight) {
+                        int w1 = (MainMenuScreen.scrWidth - PlayerHUD.crosshairImages[2].getWidth()) / 2;
+                        int h1 = (MainMenuScreen.scrHeight - PlayerHUD.crosshairImages[2].getHeight()) / 2;
+                        graphics3D.setViewport(w1, h1,
+                                PlayerHUD.crosshairImages[2].getWidth(),
+                                PlayerHUD.crosshairImages[2].getHeight());
+                    } else {
+                        graphics3D.setViewport(0, 0, MainMenuScreen.scrWidth, MainMenuScreen.scrHeight);
+                    }
+                    //
+                    updateCameraProjection();
+                    graphics3D.render(gameWorld);
+                } finally {
+                    graphics3D.releaseTarget();
                 }
-                //
-                
-                graphics3D.render(gameWorld);
-                graphics3D.releaseTarget();
-                
+
+                int fps = MathUtils.calcFps();
                 if(fpsCounterEnabled==1) {
-                    int fps = MathUtils.calcFps();
                     graphics.setColor(2670136);
                     //graphics_cont.fillRect(200, 12, 60, 15);
                     //graphics_cont.setColor(1594115);

@@ -1,0 +1,8 @@
+{
+  "suite_revision": "f56429fa2df6e84b364317e124b27bba02461f44",
+  "jdk_revision": "7be76e541810614e3627d42c68759fab16055b7b",
+  "source_and_resources_sha256": "f215d8ff7eb9aea4f2df2e0b06b9461b5dc622b1517523f8363838c490732fe1",
+  "java_target": "1.3 (class version 47.0)",
+  "preverification": "ProGuard 6.2.2 -microedition; shrinking/optimization/obfuscation disabled",
+  "device_tested": false
+}
